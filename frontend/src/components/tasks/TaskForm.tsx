@@ -70,7 +70,7 @@ export default function TaskForm({
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as TaskStatus)}
-            className="bg-slate-800 border border-slate-700 text-slate-100 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            className="bg-slate-800 border border-slate-700 text-slate-100 rounded-lg px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-brand-500"
           >
             {STATUS_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
