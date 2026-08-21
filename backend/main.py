@@ -1,36 +1,24 @@
 # main.py
-from dotenv import load_dotenv
 from fastapi.middleware.cors import CORSMiddleware
 from typing import Annotated
 from fastapi import FastAPI, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from fastapi.security import OAuth2PasswordRequestForm
 import asyncio
-from openai import OpenAI, AsyncOpenAI, RateLimitError, APIConnectionError, OpenAIError
+from openai import RateLimitError, APIConnectionError, OpenAIError
 
-from . import models, schemas, auth
+from . import ai, models, schemas, auth
+from .config import settings
 from .database import engine, get_db
-
-load_dotenv()
-
-client = OpenAI()
-aclient = AsyncOpenAI()
 
 # Command SQLAlchemy to physically build the tables on startup
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Volunteer Task Manager API")
 
-origins = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-]
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -40,6 +28,14 @@ app.add_middleware(
 @app.get("/")
 def read_root():
     return {"message": "Welcome to the Volunteer Task Manager API!"}
+
+
+@app.get("/health")
+def health_check():
+    return {
+        "status": "ok",
+        "ai_mode": settings.resolved_ai_mode,
+    }
 
 
 @app.post("/auth/register", response_model=schemas.UserResponse, status_code=status.HTTP_201_CREATED)
@@ -211,25 +207,12 @@ def categorize_task_with_ai(
     db: Annotated[Session, Depends(get_db)]
 ):
     task = db.query(models.Task).filter(models.Task.id == task_id, models.Task.owner_id == current_user.id).first()
-    
+
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
 
-    try:
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": "You are a professional organizer. Categorize this task into one word and give a 10-word explanation."},
-                {"role": "user", "content": f"Title: {task.title}\nDescription: {task.description}"}
-            ],
-            timeout=10.0 # Don't let the request hang forever
-        )
-        ai_output = response.choices[0].message.content
-        return {"task_id": task.id, "ai_suggestion": ai_output}
-
-    except OpenAIError as e:
-        # This catches credit issues, rate limits, or connection errors
-        raise HTTPException(status_code=500, detail=f"AI Service Error: {str(e)}")
+    ai_output = ai.categorize_task(task.title, task.description)  # type: ignore[arg-type]
+    return {"task_id": task.id, "ai_suggestion": ai_output}
 
 
 @app.post("/tasks/extract", response_model=schemas.Task, status_code=status.HTTP_201_CREATED)
@@ -242,34 +225,10 @@ async def extract_task_from_notes(
     Extracts a structured task from messy notes using AI with robust error handling.
     """
     max_attempts = 2
-    
+
     for attempt in range(max_attempts):
         try:
-            response = await aclient.beta.chat.completions.parse(
-                model="gpt-4o-mini",
-                messages=[
-                    {
-                        "role": "system", 
-                        "content": "You are a professional secretary. Extract a volunteer task from the notes. Keep the title concise."
-                    },
-                    {"role": "user", "content": notes}
-                ],
-                response_format=schemas.ParsedTask,
-                timeout=15.0  # Prevent the request from hanging
-            )
-            
-            ai_message = response.choices[0].message
-            
-            # Handle Model Refusals (Safety Guardrails)
-            if getattr(ai_message, "refusal", None):
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST, 
-                    detail=f"AI Refusal: {ai_message.refusal}"
-                )
-            
-            extracted_data = ai_message.parsed
-            if not extracted_data:
-                raise HTTPException(status_code=500, detail="AI failed to parse content.")
+            extracted_data = await ai.extract_task(notes)
 
             # Create the database record using existing Task model
             new_task = models.Task(
@@ -278,11 +237,11 @@ async def extract_task_from_notes(
                 owner_id=current_user.id,
                 status="pending"
             )
-            
+
             db.add(new_task)
             db.commit()
             db.refresh(new_task)
-            
+
             return new_task
 
         except (RateLimitError, APIConnectionError):

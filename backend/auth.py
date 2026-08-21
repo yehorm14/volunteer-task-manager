@@ -1,24 +1,15 @@
-import os
 import bcrypt
+import jwt
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
 from sqlalchemy.orm import Session
-from dotenv import load_dotenv
 
 from . import models
+from .config import settings
 from .database import get_db
-
-# Load variables from the .env file
-load_dotenv()
-
-# We provide a default string to guarantee strict types for Pylance
-SECRET_KEY: str = os.getenv("SECRET_KEY", "supersecrethackathonkey")
-ALGORITHM: str = os.getenv("ALGORITHM", "HS256")
-ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
 
 # This tells FastAPI where the frontend should send the login data
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
@@ -39,9 +30,9 @@ def get_password_hash(password: str) -> str:
 
 def create_access_token(data: dict):
     to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
 
 # This is the dependency we will attach to any protected route
@@ -57,12 +48,12 @@ def get_current_user(
     
     try:
         # Decode the token to extract the user email
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         # The | None satisfies the Pylance type checker for dictionary get methods
         email: str | None = payload.get("sub")
         if email is None:
             raise credentials_exception
-    except JWTError:
+    except jwt.PyJWTError:
         raise credentials_exception
     
     # Check the database to make sure the user actually exists
