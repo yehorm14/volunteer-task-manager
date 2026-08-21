@@ -18,7 +18,7 @@ A full-stack web application for managing volunteer assignments. Built as a pers
     * Optimistic UI updates on the frontend with automatic rollback on failure.
 
 * **AI Features**
-    * **AI Categorize** — analyses a task's title and description and returns a one-word category with a brief explanation, powered by GPT-4o Mini.
+    * **AI Categorize** — analyses a task's title and description and returns a one-word category with a brief explanation, powered by GPT-5 Nano.
     * **Extract from Notes** — takes messy freeform notes and uses structured output parsing to extract a properly formatted task title and description.
 
 * **Modern Frontend**
@@ -48,7 +48,7 @@ A full-stack web application for managing volunteer assignments. Built as a pers
 | **ORM** | SQLAlchemy | Python object to database table mapping |
 | **Security** | Bcrypt & JWT | Industry-standard hashing and session tokens |
 | **Validation** | Pydantic V2 | Strict type checking and data serialisation |
-| **AI** | OpenAI GPT-4o Mini | Task categorisation and note extraction |
+| **AI** | OpenAI GPT-5 Nano | Task categorisation and note extraction |
 | **Frontend** | React 18 + TypeScript | Type-safe component-based UI |
 | **Styling** | Tailwind CSS | Utility-first responsive design |
 | **Build Tool** | Vite | Fast dev server with HMR and proxy |
@@ -177,7 +177,7 @@ The frontend will be available at `http://localhost:5173` and automatically prox
 
 | Endpoint | Method | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `/tasks/{id}/ai-categorize` | POST | Required | Categorise a task using GPT-4o Mini |
+| `/tasks/{id}/ai-categorize` | POST | Required | Categorise a task using GPT-5 Nano |
 | `/tasks/extract` | POST | Required | Extract a structured task from freeform notes |
 
 ---

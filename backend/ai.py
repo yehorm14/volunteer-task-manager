@@ -50,7 +50,7 @@ def categorize_task(title: str, description: str | None) -> str:
 
     try:
         response = get_sync_client().chat.completions.create(
-            model="gpt-4o-mini",
+            model="gpt-5-nano",
             messages=[
                 {
                     "role": "system",
@@ -73,7 +73,7 @@ async def extract_task(notes: str) -> ParsedTask:
         return _demo_extract(notes)
 
     response = await get_async_client().beta.chat.completions.parse(
-        model="gpt-4o-mini",
+        model="gpt-5-nano",
         messages=[
             {
                 "role": "system",
