@@ -64,6 +64,12 @@ class Task(BaseModel):
 
     model_config = {"from_attributes": True}
 
+
+class TaskTotals(BaseModel):
+    total: int
+    by_status: dict[str, int]
+
+
 # User Schemas
 class UserBase(BaseModel):
     email: str = Field(json_schema_extra={"format": "email"})

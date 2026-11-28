@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Query, status
+from sqlalchemy import func
 
 from .. import schemas, models
 from ..deps import DB, CurrentUser, WritableUser, get_owned_task
+from ..task_status import TASK_STATUSES, TaskStatus
 
 DEFAULT_TASK_LIMIT = 100
 MAX_TASK_LIMIT = 500
@@ -24,15 +26,25 @@ def read_tasks(
     db: DB,
     limit: int = Query(DEFAULT_TASK_LIMIT, ge=1, le=MAX_TASK_LIMIT),
     offset: int = Query(0, ge=0),
+    status: TaskStatus | None = None,
 ):
-    return (
-        db.query(models.Task)
+    tasks = db.query(models.Task).filter(models.Task.owner_id == current_user.id)
+    if status is not None:
+        tasks = tasks.filter(models.Task.status == status)
+    return tasks.order_by(models.Task.id).offset(offset).limit(limit).all()
+
+
+@router.get("/totals", response_model=schemas.TaskTotals)
+def read_task_totals(current_user: CurrentUser, db: DB):
+    counts = (
+        db.query(models.Task.status, func.count(models.Task.id))
         .filter(models.Task.owner_id == current_user.id)
-        .order_by(models.Task.id)
-        .offset(offset)
-        .limit(limit)
+        .group_by(models.Task.status)
         .all()
     )
+    by_status = dict.fromkeys(TASK_STATUSES, 0)
+    by_status.update(counts)
+    return schemas.TaskTotals(total=sum(by_status.values()), by_status=by_status)
 
 
 @router.get("/{task_id}", response_model=schemas.Task)

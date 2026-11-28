@@ -89,6 +89,13 @@ cd frontend && npm ci && npm run dev
 
 Open `http://localhost:5173`. The API runs on port 8000 with docs at `/docs`. Data is stored in `backend/volunteer.db`. Environment variables and deployment are in [docs/DEPLOY.md](docs/DEPLOY.md).
 
+### Task reads
+
+Both endpoints use the signed-in account from the bearer token.
+
+- `GET /tasks?limit=100&offset=0&status=in_progress` returns a task array ordered by ID. The optional `status` accepts `pending`, `in_progress` or `completed`. The API applies it before pagination. Omit it to page through all tasks.
+- `GET /tasks/totals` returns totals across the account's full list, for example `{"total":3,"by_status":{"pending":2,"in_progress":1,"completed":0}}`. All three supported statuses appear even when their counts are zero.
+
 ### Sample workspace (read-only, optional)
 
 A deployment can offer a "Try the sample workspace" button: visitors see the three made-up sample tasks in all three statuses without an account, real notes or AI credentials, and cannot change anything. It is off unless you set `DEMO_USER_EMAIL` and `DEMO_PUBLIC=1` on the API and build the frontend with `VITE_DEMO_ENABLED=true`; see [Public sample workspace](docs/DEPLOY.md#public-sample-workspace). No public demo URL is published yet.
