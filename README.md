@@ -17,7 +17,7 @@ A task manager for volunteer coordinators, with optional GPT-4o-mini helpers for
 
 ## Features
 
-- Register and log in with email and password (at least 8 characters, bcrypt hashes, JWT bearer tokens).
+- Register and log in with email and password (at least 8 characters, bcrypt hashes, JWT bearer tokens). Emails are validated and stored lower-case, so login ignores case and `A@x.com` and `a@x.com` are one account.
 - Create, view, edit and delete tasks with `pending`, `in_progress` and `completed` status (the API rejects anything else; sending `description: null` clears the description).
 - Dashboard with status counts, filter tabs and optimistic updates that roll back on failure.
 - Ownership checks on every task route; another user's task returns 404.
@@ -81,13 +81,20 @@ cp .env.example .env   # set SECRET_KEY (required); OPENAI_API_KEY is optional
 uvicorn backend.main:app --reload
 ```
 
-In a second terminal:
+In a second terminal, use Node.js 22.12 or later on the Node 22 line used by CI:
 
 ```bash
 cd frontend && npm ci && npm run dev
 ```
 
 Open `http://localhost:5173`. The API runs on port 8000 with docs at `/docs`. Data is stored in `backend/volunteer.db`. Environment variables and deployment are in [docs/DEPLOY.md](docs/DEPLOY.md).
+
+### Task reads
+
+Both endpoints use the signed-in account from the bearer token.
+
+- `GET /tasks?limit=100&offset=0&status=in_progress` returns a task array ordered by ID. The optional `status` accepts `pending`, `in_progress` or `completed`. The API applies it before pagination. Omit it to page through all tasks.
+- `GET /tasks/totals` returns totals across the account's full list, for example `{"total":3,"by_status":{"pending":2,"in_progress":1,"completed":0}}`. All three supported statuses appear even when their counts are zero.
 
 ### Sample workspace (read-only, optional)
 
@@ -126,6 +133,8 @@ CI (`.github/workflows/ci.yml`) runs the backend tests, a Postgres job (migratio
 cd frontend && npm ci && npm test
 ```
 
+The browser test runs against the local Vite app with mocked task requests. Run `npx playwright install chromium` and `npm run test:e2e` from `frontend`. CI runs the same test to verify keyboard focus, background inertness and the create-task dialog’s accessible name.
+
 Vitest, Testing Library and msw run the real app in jsdom against an in-memory fake of the API. Nothing touches a live backend, provider or database, and any request a test has not mocked fails the test. They cover sign-in, creating, status changes, filtering and deleting tasks, legacy statuses, a failed status change, delete and create (the list is restored and the user is told why), a failed load, a stale list response, and overlapping edits.
 
 ## Limitations
@@ -136,3 +145,13 @@ Vitest, Testing Library and msw run the real app in jsdom against an in-memory f
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+## Upgrading: case-duplicate emails (migration 0004)
+
+Migration 0004 trims surrounding whitespace from stored emails, lower-cases them, and adds a unique index on `lower(email)`. If existing accounts differ only by whitespace or case, the oldest one (lowest id) keeps the normalised address. Each other one is deactivated and renamed to `<local>+duplicate-<id>@<domain>`, with an extra numeric suffix when the alias is already taken. It keeps its tasks and password, nothing is deleted, and each rename is logged as a warning during the migration. Review those accounts afterwards and merge or remove them by hand. Downgrading drops the index while keeping the stored email spellings from the migration.
+
+For an existing public demo, run migration 0004 with its current `DEMO_PUBLIC` and `DEMO_USER_EMAIL` settings. The migration retains the demo designation only for the exact old account if it stays active. If that account is deactivated as a duplicate or was not designated during migration, set `DEMO_USER_EMAIL` to a fresh unused address and restart to seed a new sample workspace. The public endpoint returns `503` until a designated demo account is available.
+
+Sign-in tokens now carry the user id (`uid` claim) and the API checks that the id and email subject identify the same active account. Tokens issued before this deploy have no `uid`, so every existing session is signed out once and users log in again. This also stops an old token for a renamed duplicate account from resolving to the surviving account.
+
+Note: the `compare_metadata` check in `backend/tests/test_migrations.py` only compares the `lower(email)` expression index meaningfully on Postgres (SQLite reflection skips expression indexes), so rely on the Postgres CI job for it.

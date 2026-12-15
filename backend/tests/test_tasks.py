@@ -140,6 +140,45 @@ def test_list_tasks_rejects_bad_paging(client, auth_headers):
         assert client.get(f"/tasks?{q}", headers=auth_headers).status_code == 422
 
 
+def test_list_tasks_filters_by_status_before_pagination(client, auth_headers, other_headers):
+    make_task(client, auth_headers, status="pending")
+    make_task(client, auth_headers, status="completed")
+    make_task(client, other_headers, status="completed")
+    make_task(client, auth_headers, status="in_progress")
+    second_match = make_task(client, auth_headers, status="completed")
+
+    filtered = client.get("/tasks?status=completed&offset=1&limit=1", headers=auth_headers)
+    assert filtered.status_code == 200
+    assert filtered.json() == [second_match]
+    assert client.get("/tasks?status=done", headers=auth_headers).status_code == 422
+
+
+def test_task_totals_across_pages_are_account_scoped(client, auth_headers, other_headers):
+    url = "/tasks/totals"
+    assert client.get(url).status_code == 401
+    assert client.get(url, headers=auth_headers).json() == {
+        "total": 0,
+        "by_status": {"pending": 0, "in_progress": 0, "completed": 0},
+    }
+    task = make_task(client, auth_headers)
+    make_task(client, auth_headers)
+    make_task(client, auth_headers, status="in_progress")
+    make_task(client, other_headers, status="completed")
+    assert client.get("/tasks?limit=1", headers=auth_headers).json() == [task]
+
+    totals = client.get(url, headers=auth_headers)
+    assert totals.status_code == 200
+    assert totals.json() == {
+        "total": 3,
+        "by_status": {"pending": 2, "in_progress": 1, "completed": 0},
+    }
+    assert client.get(url, headers=other_headers).json() == {
+        "total": 1,
+        "by_status": {"pending": 0, "in_progress": 0, "completed": 1},
+    }
+    assert client.get(f"/tasks/{task['id']}", headers=auth_headers).json() == task
+
+
 def test_description_length_capped(client, auth_headers):
     ok = client.post("/tasks", json={"title": "x", "description": "a" * 5000}, headers=auth_headers)
     assert ok.status_code == 201
