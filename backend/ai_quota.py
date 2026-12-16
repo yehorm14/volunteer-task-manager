@@ -5,15 +5,13 @@ and is shared by every API process. The day rolls over at 00:00 UTC.
 """
 import os
 from datetime import date, datetime, timezone
-from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import HTTPException, status
 from sqlalchemy import func, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models
-from .deps import DB, WritableUser
 
 DEFAULT_AI_DAILY_LIMIT = 20
 # Site-wide cap across all users, so many accounts cannot run up an unbounded OpenAI bill.
@@ -104,12 +102,3 @@ def refund(db: Session, user_id: int, day: date) -> None:
         .values(count=models.AiUsage.count - 1)
     )
     db.commit()
-
-
-def charge_ai_call(user: WritableUser, db: DB) -> tuple[int, date]:
-    """Dependency: spends one of the user's daily AI calls (429 when none are left)."""
-    user_id: int = user.id  # type: ignore[assignment]
-    return user_id, consume(db, user_id)
-
-
-AiCharge = Annotated[tuple[int, date], Depends(charge_ai_call)]

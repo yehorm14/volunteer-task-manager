@@ -230,3 +230,28 @@ def test_extract_refund_runs_off_the_event_loop(client, auth_headers, monkeypatc
 
     assert r.status_code == 503
     assert calls == ["off_loop"]
+
+
+def test_clients_use_few_retries_and_calls_cap_tokens(client, auth_headers, task_id, monkeypatch):
+    """Issue #75."""
+    from backend import ai_client
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    ai_client._sync_client.cache_clear()
+    ai_client._async_client.cache_clear()
+    try:
+        assert ai_client.get_openai_client().max_retries == ai_client.AI_MAX_RETRIES == 1
+        assert ai_client.get_async_openai_client().max_retries == 1
+    finally:
+        ai_client._sync_client.cache_clear()
+        ai_client._async_client.cache_clear()
+
+    fake = MagicMock()
+    fake.chat.completions.create.return_value = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="x"))]
+    )
+    client.app.dependency_overrides[get_openai_client] = lambda: fake
+    client.post(f"/tasks/{task_id}/ai-categorize", headers=auth_headers)
+    kwargs = fake.chat.completions.create.call_args.kwargs
+    assert kwargs["max_tokens"] == ai_client.CATEGORIZE_MAX_TOKENS
+    assert kwargs["model"] == ai_client.AI_MODEL
