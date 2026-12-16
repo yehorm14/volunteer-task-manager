@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Query, status
 from sqlalchemy import func
 
-from .. import schemas, models
+from .. import models, schemas
 from ..deps import DB, CurrentUser, WritableUser, get_owned_task
 from ..task_status import TASK_STATUSES, TaskStatus
 

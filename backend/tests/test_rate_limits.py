@@ -191,3 +191,106 @@ def test_invalid_quota_value_fails_clearly(client, auth_headers, fake_ai, monkey
     monkeypatch.setenv("AI_DAILY_LIMIT", "0")
     with pytest.raises(RuntimeError, match="AI_DAILY_LIMIT"):
         _extract(client, auth_headers)
+
+
+# --- Site-wide AI cap and account limits --------------------------------------------------------
+
+def test_site_wide_ai_cap_stops_every_user(client, auth_headers, other_headers, fake_ai, fake_clock, monkeypatch):
+    monkeypatch.setenv("AI_GLOBAL_DAILY_LIMIT", "2")
+    assert _extract(client, auth_headers).status_code == 201
+    assert _extract(client, other_headers).status_code == 201
+    r = _extract(client, other_headers)
+    assert r.status_code == 429
+    assert "whole site" in r.json()["detail"]
+    assert _extract(client, auth_headers).status_code == 429
+    assert fake_ai[1].beta.chat.completions.parse.await_count == 2
+    fake_clock.advance(12 * 3600 + 60)  # past midnight UTC
+    assert _extract(client, auth_headers).status_code == 201
+
+
+def test_invalid_site_wide_cap_fails_clearly(client, auth_headers, fake_ai, monkeypatch):
+    monkeypatch.setenv("AI_GLOBAL_DAILY_LIMIT", "-1")
+    with pytest.raises(RuntimeError, match="AI_GLOBAL_DAILY_LIMIT"):
+        _extract(client, auth_headers)
+
+
+def test_registrations_per_ip_are_capped_per_day(client, fake_clock, monkeypatch):
+    monkeypatch.setenv("REGISTER_DAILY_LIMIT", "3")
+    codes = []
+    for i in range(4):
+        codes.append(client.post("/auth/register", json={"email": f"d{i}@example.com", "password": "pw123456"}).status_code)
+        fake_clock.advance(61)  # stay under the per-minute limit
+    assert codes == [201, 201, 201, 429]
+    fake_clock.advance(24 * 3600)
+    assert client.post("/auth/register", json={"email": "late@example.com", "password": "pw123456"}).status_code == 201
+
+
+def test_daily_registration_bucket_survives_pruning(client, fake_clock, monkeypatch):
+    monkeypatch.setenv("REGISTER_DAILY_LIMIT", "1")
+    assert client.post("/auth/register", json={"email": "p1@example.com", "password": "pw123456"}).status_code == 201
+    fake_clock.advance(3600)  # well past the per-minute window, which prunes stale keys
+    _login(client)
+    assert client.post("/auth/register", json={"email": "p2@example.com", "password": "pw123456"}).status_code == 429
+
+
+def test_unknown_email_login_still_checks_a_password_hash(client, monkeypatch):
+    from backend import auth
+
+    calls = []
+    real = auth.verify_password
+    monkeypatch.setattr(auth, "verify_password", lambda p, h: calls.append(h) or real(p, h))
+    assert _login(client).status_code == 401
+    assert calls == [auth.DUMMY_PASSWORD_HASH]
+
+
+# --- #64: charge after validation, refund on every failure ---------------------------------------
+
+def _used_today(client):
+    from backend import models
+    from backend.database import get_db
+
+    db = next(client.app.dependency_overrides[get_db]())
+    try:
+        return sum(row.count for row in db.query(models.AiUsage).all())
+    finally:
+        db.close()
+
+
+def test_invalid_body_does_not_use_the_quota(client, auth_headers, fake_ai, fake_clock, monkeypatch):
+    monkeypatch.setenv("AI_DAILY_LIMIT", "1")
+    assert client.post("/tasks/extract", json={"notes": ""}, headers=auth_headers).status_code == 422
+    assert client.post("/tasks/extract", json={}, headers=auth_headers).status_code == 422
+    assert _extract(client, auth_headers).status_code == 201
+    assert _extract(client, auth_headers).status_code == 429
+
+
+def test_refusal_refunds_the_call(client, auth_headers, fake_ai, fake_clock, monkeypatch):
+    monkeypatch.setenv("AI_DAILY_LIMIT", "1")
+    fake_ai[1].beta.chat.completions.parse.return_value = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(refusal="no", parsed=None))]
+    )
+    assert _extract(client, auth_headers).status_code == 400
+    assert _used_today(client) == 0
+
+
+def test_empty_parse_refunds_the_call(client, auth_headers, fake_ai, fake_clock, monkeypatch):
+    fake_ai[1].beta.chat.completions.parse.return_value = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(refusal=None, parsed=None))]
+    )
+    assert _extract(client, auth_headers).status_code == 500
+    assert _used_today(client) == 0
+
+
+def test_unexpected_categorize_error_refunds_the_call(client, auth_headers, fake_ai, fake_clock):
+    from fastapi.testclient import TestClient
+
+    task_id = client.post("/tasks", json={"title": "t"}, headers=auth_headers).json()["id"]
+    fake_ai[0].chat.completions.create.side_effect = KeyError("boom")
+    quiet = TestClient(client.app, raise_server_exceptions=False)
+    assert quiet.post(f"/tasks/{task_id}/ai-categorize", headers=auth_headers).status_code == 500
+    assert _used_today(client) == 0
+
+
+def test_successful_calls_are_still_charged(client, auth_headers, fake_ai, fake_clock):
+    assert _extract(client, auth_headers).status_code == 201
+    assert _used_today(client) == 1

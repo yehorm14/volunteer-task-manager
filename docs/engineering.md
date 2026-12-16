@@ -15,10 +15,11 @@ A task is done when all of these hold:
 
 ## Testing (staged)
 - During work: run only the tests for the area being changed: `python -m pytest -q backend/tests/test_tasks.py` or `cd frontend && npx vitest run src/test/dashboard.test.tsx`.
-- Before review: run the full suite once: `python -m pytest -q` and `cd frontend && npm run typecheck && npm test && npm run build && npm run test:e2e`.
+- Before review: run the full suite once: `ruff check . && python -m pytest -q` and `cd frontend && npm run lint && npm run typecheck && npm test && npm run build && npm run test:e2e`.
+- Lint: `ruff check .` (config in `ruff.toml`) and `cd frontend && npm run lint` (config in `frontend/eslint.config.js`, zero warnings allowed). CI runs both, and each job has a timeout.
 - A fix to a failing stage reruns that stage, not everything.
 - New behaviour gets a test; a bug fix gets a regression test that failed before the fix.
-- Backend tests use an in-memory SQLite database per test, fake clocks, and never read `.env`. Keep it that way.
+- Backend tests use an in-memory SQLite database per test, fake clocks, and never read `.env`. Keep it that way. CI also runs the whole suite on Postgres 16 (`TEST_DATABASE_URL`); a test that only works on SQLite gets `@pytest.mark.sqlite_only(reason=...)`.
 - Frontend unit tests mock the API with msw (`frontend/src/test/server.ts`); e2e tests mock it with Playwright routes and run an axe check.
 
 ## Code standards

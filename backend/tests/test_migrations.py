@@ -11,7 +11,7 @@ import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 from fastapi.testclient import TestClient
-from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Boolean, Table, create_engine, text
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, MetaData, String, Table, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
@@ -247,3 +247,44 @@ def test_email_migration_retains_only_the_configured_demo_identity(use_db, monke
     with database.get_engine().connect() as c:
         demo_ids = c.execute(text("SELECT id FROM users WHERE is_demo AND is_active")).scalars().all()
         assert demo_ids == ([expected_demo_id] if expected_demo_id is not None else [])
+
+
+def test_long_multibyte_description_is_stored_on_every_backend(use_db):
+    """Issue #67: a 5000-character description that does not compress used to exceed the
+    Postgres b-tree row limit through ix_tasks_description and fail with a 500."""
+    import random
+
+    rng = random.Random(1)
+    description = "".join(chr(rng.randint(0x400, 0x4FF)) for _ in range(5000))
+    creds = {"email": "long@example.com", "password": "pw123456"}
+    with TestClient(create_app()) as client:
+        assert client.post("/auth/register", json=creds).status_code == 201
+        token = client.post("/auth/login", data={"username": creds["email"], "password": creds["password"]}).json()
+        h = {"Authorization": f"Bearer {token['access_token']}"}
+        r = client.post("/tasks", json={"title": "Long", "description": description}, headers=h)
+        assert r.status_code == 201, r.text
+        updated = description[::-1]
+        r = client.patch(f"/tasks/{r.json()['id']}", json={"description": updated}, headers=h)
+        assert r.status_code == 200, r.text
+        assert r.json()["description"] == updated
+
+
+def test_0005_swaps_task_indexes_and_downgrades(use_db):
+    from alembic import command
+    from sqlalchemy import inspect
+
+    def task_indexes():
+        return {ix["name"] for ix in inspect(database.get_engine()).get_indexes("tasks")}
+
+    migrate.upgrade_to_head()
+    _reset_engine()
+    names = task_indexes()
+    assert "ix_tasks_owner_id_status" in names
+    assert not names & {"ix_tasks_title", "ix_tasks_description"}
+    with database.get_engine().connect() as c:
+        command.downgrade(migrate._config(c), "0004")
+        c.commit()
+    _reset_engine()
+    names = task_indexes()
+    assert {"ix_tasks_title", "ix_tasks_description"} <= names
+    assert "ix_tasks_owner_id_status" not in names

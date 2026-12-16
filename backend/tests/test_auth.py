@@ -1,10 +1,8 @@
 import jwt
 import pytest
 
-from backend import models
+from backend import auth, models
 from backend.database import get_db
-
-from backend import auth
 
 
 def test_register_returns_user_without_password(client):

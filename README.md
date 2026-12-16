@@ -24,7 +24,7 @@ A task manager for volunteer coordinators, with optional GPT-4o-mini helpers for
 - AI categorise: one-word category and short explanation for a task.
 - AI extract: saves a task parsed from free-text notes using structured output.
 - AI is optional: the AI features are off without `OPENAI_API_KEY`; those two endpoints return 503 and the UI shows a notice. Everything else works.
-- Abuse limits: `/auth/login` and `/auth/register` allow 5 requests per minute per IP (429 after that), and each user gets 20 AI calls per UTC day across both AI endpoints (429 after that, counted in the database). Both are configurable; see `AUTH_RATE_LIMIT`, `AI_DAILY_LIMIT` and `TRUST_PROXY_HEADERS` in [docs/DEPLOY.md](docs/DEPLOY.md).
+- Abuse limits: `/auth/login`, `/auth/register` and `/auth/demo` allow 5 requests per minute per IP (429 after that), and one IP can create at most 20 accounts per 24 hours. Each user gets 20 AI calls per UTC day across both AI endpoints, and the whole site at most 300 (429 after that, counted in the database). All are configurable; see `AUTH_RATE_LIMIT`, `REGISTER_DAILY_LIMIT`, `AI_DAILY_LIMIT`, `AI_GLOBAL_DAILY_LIMIT` and `TRUST_PROXY_HEADERS` in [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## How it works
 
@@ -113,7 +113,7 @@ The user is created at startup, or on demand with `python -m backend.seed_demo`.
 
 ## Tests
 
-Backend tests (124), run with `python -m pytest` from the repo root. They use an in-memory SQLite database per test and never read `.env`. They cover:
+Backend tests run with `python -m pytest` from the repo root. They use an in-memory SQLite database per test and never read `.env`. They cover:
 
 - Auth: registration, duplicate emails, password length rules (8 characters minimum, 72 bytes maximum), login, JWT validity, rejected tokens.
 - Tasks: create, list, update and delete, plus ownership checks (another user gets 404) and auth required on every route.
@@ -123,9 +123,9 @@ Backend tests (124), run with `python -m pytest` from the repo root. They use an
 - Demo seeding: creation, idempotency and startup seeding.
 - Public sample workspace: off by default, passwordless token, three statuses visible, every write and both AI endpoints answer 403, real accounts unaffected.
 
-The migration tests run on SQLite by default; set `TEST_DATABASE_URL` (a Postgres server where the user may create databases) to run them on Postgres too. They create and drop a uniquely named database per test.
+By default every test uses SQLite and needs no services. Set `TEST_DATABASE_URL` (a Postgres server where the user may create databases) to run the whole suite on Postgres: the API tests share one throwaway database whose tables are recreated for each test, and the migration tests also run on Postgres with a uniquely named database per test. Two tests that fake legacy rows with SQLite PRAGMAs are marked `sqlite_only` and skipped there.
 
-CI (`.github/workflows/ci.yml`) runs the backend tests, a Postgres job (migrations through the CLI, then `backend/tests/test_migrations.py` against a Postgres 16 service), then on the frontend `npm ci`, `npm run typecheck`, `npm test` and `npm run build`.
+CI (`.github/workflows/ci.yml`) runs `ruff check .` and the backend tests, a Postgres job (migrations through the CLI, then the whole backend suite against a Postgres 16 service), then on the frontend `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, the Playwright e2e tests and `npm run build`.
 
 ### Frontend tests
 
@@ -135,7 +135,7 @@ cd frontend && npm ci && npm test
 
 The browser test runs against the local Vite app with mocked task requests. Run `npx playwright install chromium` and `npm run test:e2e` from `frontend`. CI runs the same test to verify keyboard focus, background inertness and the create-task dialog’s accessible name.
 
-Vitest, Testing Library and msw run the real app in jsdom against an in-memory fake of the API. Nothing touches a live backend, provider or database, and any request a test has not mocked fails the test. They cover sign-in, creating, status changes, filtering and deleting tasks, legacy statuses, a failed status change, delete and create (the list is restored and the user is told why), a failed load, a stale list response, and overlapping edits.
+Vitest, Testing Library and msw run the real app in jsdom against an in-memory fake of the API. Nothing touches a live backend, provider or database, and any request a test has not mocked fails the test. They cover sign-in, creating, status changes, filtering and deleting tasks, legacy statuses, a failed status change, delete and create (the list is restored and the user is told why), a failed load, a stale list response, overlapping edits, registration (success, taken email, validation error), the landing page with and without the sample-workspace button, loading and editing a task on its own page, and returning to the requested page after sign-in.
 
 ## Limitations
 

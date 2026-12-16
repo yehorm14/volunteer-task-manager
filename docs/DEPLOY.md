@@ -10,12 +10,15 @@ Backend variables go in a `.env` file at the repo root (see `.env.example`). The
 | `OPENAI_API_KEY` | no | AI endpoints return 503 |
 | `AUTH_RATE_LIMIT`, `AUTH_RATE_WINDOW_SECONDS` | no | `5` and `60`: at most 5 requests per IP per window to each of `/auth/login` and `/auth/register`, then 429 with a `Retry-After` header. Counted in memory per API process, so it resets on restart and a multi-worker deploy allows that many times more |
 | `TRUST_PROXY_HEADERS`, `TRUSTED_PROXY_HOPS` | no | unset: the rate limit uses the connecting address and ignores `X-Forwarded-For`. Set `TRUST_PROXY_HEADERS=1` behind a reverse proxy; the client IP is then the entry `TRUSTED_PROXY_HOPS` (default `1`) places from the right of `X-Forwarded-For`. The right value depends on how many proxies sit in front of the API, which this repo cannot know: confirm it per deployment (for example by temporarily logging the header and checking which entry is your own address). Too high a value lets clients choose their own IP and dodge the limit; too low (or the proxy's own address) puts every client in one shared bucket. Do not enable it when the API is reachable directly. The per-IP table is capped at 10,000 entries (least recently seen are evicted) |
-| `AI_DAILY_LIMIT` | no | `20`: AI calls per user per UTC day, shared by `/tasks/extract` and `/tasks/{id}/ai-categorize`; over it the API answers 429 until 00:00 UTC. Stored in the `ai_usage` table (migration `0003`), so it survives restarts. Calls that fail with 404 or 503 are not counted |
+| `AI_DAILY_LIMIT` | no | `20`: AI calls per user per UTC day, shared by `/tasks/extract` and `/tasks/{id}/ai-categorize`; over it the API answers 429 until 00:00 UTC. Stored in the `ai_usage` table (migration `0003`), so it survives restarts. Requests rejected before the call (422, 403, 404, 503) cost nothing, and a call that fails afterwards (refusal, unusable output, provider error, unexpected error) is refunded |
+| `AI_GLOBAL_DAILY_LIMIT` | no | `300`: AI calls per UTC day for the whole site, across all users. Over it every user gets 429 until 00:00 UTC. Keep it in line with the OpenAI project's monthly budget limit, which is the final backstop. The cap is approximate: requests arriving at the same moment can go a few calls over it |
+| `REGISTER_DAILY_LIMIT` | no | `20`: new accounts per client IP per 24 hours (on top of `AUTH_RATE_LIMIT`). In-process, like the other limits |
 | `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD` | no | unset; when both are set, a demo user with sample tasks is created at startup (password at least 8 characters) |
 | `DEMO_PUBLIC` | no | unset; set to `1` together with `DEMO_USER_EMAIL` to turn that user into a public, read-only sample workspace (see below). `DEMO_USER_PASSWORD` is then optional |
 | `DATABASE_URL` | no | SQLite file at `backend/volunteer.db`; `postgres://` and `postgresql://` URLs work (both are run through the psycopg2 driver) |
 | `AUTO_MIGRATE` | no | `1`: the API applies pending migrations at startup. Set `0` to run `python -m backend.migrate` yourself |
-| `CORS_ORIGINS` | no | local dev origins (`localhost:5173`, `localhost:3000`); comma-separated, trailing slashes are ignored |
+| `CORS_ORIGINS` | no | local dev origins (`localhost:5173`, `localhost:3000`); comma-separated exact origins, trailing slashes are ignored. `*` is refused at startup |
+| `ALGORITHM` | no | `HS256`: JWT signing algorithm. Only `HS256`, `HS384` and `HS512` are accepted; anything else stops startup |
 | `VITE_DEMO_ENABLED` | no (frontend) | unset; build with `true` to show the "Try the sample workspace" button (only when the API has `DEMO_PUBLIC=1`) |
 | `VITE_API_URL` | production builds (frontend) | `/api` (Vite proxy) in dev only; a production build without it shows a configuration error |
 
@@ -25,6 +28,7 @@ Generate a secret key with `python -c "import secrets; print(secrets.token_urlsa
 
 - API on Render: `render.yaml` defines the service. Set `CORS_ORIGINS` to the frontend URL; `SECRET_KEY` is generated.
 - Frontend on Vercel: set the project root to `frontend` and add `VITE_API_URL` with the API URL. It is read at build time, so redeploy after changing it. `vercel.json` rewrites all routes to `index.html`.
+- Security headers: `frontend/vercel.json` sends a Content-Security-Policy, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options` on every route. Its `connect-src` allows `'self'` and `https://*.onrender.com`, where the API runs. If the API moves to another host, add that origin to `connect-src` (for example `connect-src 'self' https://api.example.org`) and redeploy the frontend; otherwise the browser blocks every API call. To tighten it, replace `https://*.onrender.com` with the exact API URL. Vercel adds HSTS on its own domains.
 
 SQLite on Render's free tier is ephemeral. Point `DATABASE_URL` at a Postgres database to keep data. CI runs the migrations and an authenticated task flow, including an app restart, against a real Postgres 16 server.
 
@@ -42,6 +46,9 @@ Schema changes are versioned with Alembic (`backend/migrations/versions`):
 | :--- | :--- |
 | `0001` | Initial schema: `users` and `tasks`, exactly what the app created itself before migrations existed |
 | `0002` | Repairs legacy task rows, then enforces the status contract (see above) |
+| `0003` | Adds the `ai_usage` table for the daily AI quota |
+| `0004` | Normalises account emails (trimmed, lower-case) and indexes `lower(email)`; duplicates are renamed and deactivated, never deleted |
+| `0005` | Adds a composite index on `tasks (owner_id, status)` and drops the unused `title` and `description` indexes (the `description` one made long non-Latin descriptions fail on Postgres) |
 
 ```bash
 python -m backend.migrate          # upgrade to the latest revision (safe to repeat)
@@ -61,7 +68,7 @@ A database created by an older version has the `users` and `tasks` tables but no
 3. Deploy with a single API instance, or set `AUTO_MIGRATE=0` and run `python -m backend.migrate` once from a shell or release step before starting more instances, so two instances never migrate at the same time. With the default `AUTO_MIGRATE=1` the first instance to start applies the migrations.
 4. Check `python -m backend.migrate --check` exits 0, then sign in and open the dashboard to confirm the tasks are there.
 5. Deploy the frontend after the API.
-6. Rollback: Postgres runs each migration in a transaction, so a failed upgrade leaves the database unchanged. To go back after a successful upgrade, redeploy the previous API version and restore the backup (`pg_restore --clean --dbname "$DATABASE_URL" backup.dump`); anything written since the backup is lost. `alembic downgrade` is implemented for `0002` but does not undo the status repair.
+6. Rollback: Postgres runs each migration in a transaction, so a failed upgrade leaves the database unchanged. To go back after a successful upgrade, redeploy the previous API version and restore the backup (`pg_restore --clean --dbname "$DATABASE_URL" backup.dump`); anything written since the backup is lost. `alembic downgrade` is implemented for `0002` but does not undo the status repair. Treat `0005` as forward-only: once it is live, descriptions too long for the old `description` index can be saved, so its downgrade can fail on Postgres. Roll back past `0005` by restoring the backup, not by downgrading.
 
 ## Public sample workspace
 

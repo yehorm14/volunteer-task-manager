@@ -47,7 +47,7 @@ flowchart LR
 | `backend/database.py`, `models.py`, `schemas.py` | Engine and session, ORM models, Pydantic schemas | SQLAlchemy, Pydantic | indirect |
 | `backend/migrate.py`, `backend/migrations/` | Alembic CLI wrapper (`--check`), revisions | Alembic | `test_migrations.py` (also on Postgres in CI) |
 | `backend/seed_demo.py`, `demo.py` | Seed and identify the read-only demo workspace | models | demo tests |
-| `frontend/src/services/api.ts` | Axios client, token header, 401 handling, task paging | Axios | `getTasks.test.ts` |
+| `frontend/src/services/api.ts` | Axios client, token header, 401 handling, task paging and totals | Axios | `paging.test.tsx` |
 | `frontend/src/context/` | `AuthContext`, `TasksContext` (task state, optimistic updates) | `api.ts` | `tasksContext.test.tsx` |
 | `frontend/src/pages/` | Landing, Login, Register, Dashboard, TaskDetail | context, components | `dashboard.test.tsx`, others partial |
 | `frontend/src/components/` | auth (`ProtectedRoute`), layout, tasks (cards, AI panel), ui primitives | context | `aiPanel.test.tsx` |
@@ -55,8 +55,8 @@ flowchart LR
 
 ## Data flow
 1. **Sign in.** `Login.tsx` posts to `/auth/login` (rate limited per route and IP). The API checks the bcrypt hash and returns a JWT. The SPA stores it in `localStorage` and `api.ts` sends it as `Authorization: Bearer` on every request; a 401 clears it and sends the user back to login.
-2. **Work with tasks.** `TasksContext` loads every page of `/tasks` with `limit` and `offset` (`frontend/src/services/api.ts:105-113`); the dashboard computes status counts and the filter on the client (`Dashboard.tsx:42-47`). The API also offers a `status` filter and `/tasks/totals`, which the SPA does not use yet (issue #59). Create, update and delete go through `WritableUser` and `get_owned_task`, so demo users cannot write and other users' tasks return 404.
-3. **AI helpers.** `/tasks/{id}/ai-categorize` and `/tasks/extract` first charge the user's daily quota in `ai_usage`, then call OpenAI through `ai_client.py`. A failed call refunds the charge on the same day. Without `OPENAI_API_KEY` the endpoints report AI as unavailable.
+2. **Work with tasks.** `TasksContext` loads the first page of `/tasks` (100 tasks) and renders it at once; further pages load when the user presses "Load more tasks" (`getTaskPage` in `frontend/src/services/api.ts`). The status filter is sent to the API as `status`, so it finds tasks on any page, and the stat tiles use `/tasks/totals`, refreshed after every create, status change and delete. If totals cannot be loaded, the dashboard counts the loaded tasks instead. Create, update and delete go through `WritableUser` and `get_owned_task`, so demo users cannot write and other users' tasks return 404.
+3. **AI helpers.** `/tasks/{id}/ai-categorize` and `/tasks/extract` validate the request, then charge the user's daily quota in `ai_usage` inside the handler, then call OpenAI through `ai_client.py` (one model constant `AI_MODEL`, one SDK retry, capped `max_tokens`). Any failure after the charge refunds it on the same day. Without `OPENAI_API_KEY` the endpoints report AI as unavailable.
 
 ## Data model
 - `users`: id, email (unique, case-insensitive since revision 0004), hashed_password, is_active, is_demo.
@@ -82,6 +82,4 @@ flowchart LR
 ## Known limits
 - The register and login rate limit is in process memory: it resets on restart and is per worker.
 - Migrations run in every worker at startup with no lock; safe on one worker, racy on several.
-- The dashboard loads every page of tasks before rendering (issue #59).
-- No index on `tasks.owner_id`, which every task query filters on, while unused b-tree indexes exist on `tasks.title` and `tasks.description` (`backend/models.py:32-33`). The description index covers a 5000-character column, which Postgres may reject for long, poorly compressible values.
-- Backend behaviour is tested on SQLite; Postgres CI covers migrations and one authenticated flow only.
+- Two backend tests that fake legacy rows only run on SQLite (`sqlite_only`); everything else runs on SQLite and, in CI, on Postgres 16.

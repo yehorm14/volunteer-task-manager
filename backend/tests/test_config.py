@@ -91,3 +91,36 @@ def test_placeholder_or_short_secret_key_is_refused(monkeypatch, key):
 def test_16_character_secret_key_is_accepted(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "x" * 16)
     create_app()
+
+
+def test_wildcard_cors_origin_is_refused():
+    with pytest.raises(RuntimeError, match="CORS_ORIGINS"):
+        parse_origins("https://a.example, *")
+
+
+@pytest.mark.parametrize("value", ["none", "RS256", "HS1"])
+def test_only_hmac_jwt_algorithms_are_allowed(monkeypatch, value):
+    monkeypatch.setenv("ALGORITHM", value)
+    with pytest.raises(RuntimeError, match="ALGORITHM"):
+        create_app()
+
+
+def test_hs512_is_allowed(monkeypatch):
+    monkeypatch.setenv("ALGORITHM", "HS512")
+    create_app()
+
+
+def test_vercel_config_sends_security_headers():
+    """Issue #70: the SPA is served with a CSP that only allows its own code and the API."""
+    import json
+    from pathlib import Path
+
+    config = json.loads((Path(__file__).resolve().parents[2] / "frontend" / "vercel.json").read_text())
+    headers = {h["key"]: h["value"] for rule in config["headers"] for h in rule["headers"]}
+    csp = {d.split()[0]: d.split()[1:] for d in headers["Content-Security-Policy"].split("; ")}
+    assert csp["script-src"] == ["'self'"]
+    assert csp["frame-ancestors"] == ["'none'"]
+    assert csp["object-src"] == ["'none'"]
+    assert "'unsafe-inline'" not in headers["Content-Security-Policy"]
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert "Referrer-Policy" in headers

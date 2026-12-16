@@ -5,17 +5,17 @@ and is shared by every API process. The day rolls over at 00:00 UTC.
 """
 import os
 from datetime import date, datetime, timezone
-from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
-from sqlalchemy import update
+from fastapi import HTTPException, status
+from sqlalchemy import func, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models
-from .deps import DB, WritableUser
 
 DEFAULT_AI_DAILY_LIMIT = 20
+# Site-wide cap across all users, so many accounts cannot run up an unbounded OpenAI bill.
+DEFAULT_AI_GLOBAL_DAILY_LIMIT = 300
 
 
 def utc_now() -> datetime:
@@ -23,17 +23,29 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def daily_limit() -> int:
-    raw = os.getenv("AI_DAILY_LIMIT")
+def _positive_int_env(name: str, default: int) -> int:
+    raw = os.getenv(name)
     if raw is None or not raw.strip():
-        return DEFAULT_AI_DAILY_LIMIT
+        return default
     try:
         value = int(raw)
     except ValueError:
         value = 0
     if value < 1:
-        raise RuntimeError(f"AI_DAILY_LIMIT must be a positive integer, got {raw!r}.")
+        raise RuntimeError(f"{name} must be a positive integer, got {raw!r}.")
     return value
+
+
+def daily_limit() -> int:
+    return _positive_int_env("AI_DAILY_LIMIT", DEFAULT_AI_DAILY_LIMIT)
+
+
+def global_daily_limit() -> int:
+    return _positive_int_env("AI_GLOBAL_DAILY_LIMIT", DEFAULT_AI_GLOBAL_DAILY_LIMIT)
+
+
+def _used_today_by_everyone(db: Session, day: date) -> int:
+    return db.query(func.coalesce(func.sum(models.AiUsage.count), 0)).filter(models.AiUsage.day == day).scalar() or 0
 
 
 def _today() -> date:
@@ -54,6 +66,12 @@ def consume(db: Session, user_id: int) -> date:
     """Count one AI call for today, or raise 429. Returns the day charged (for refund)."""
     limit = daily_limit()
     day = _today()
+    if _used_today_by_everyone(db, day) >= global_daily_limit():
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="The AI helpers have reached today's limit for the whole site. They reset at midnight UTC.",
+        )
     if not _try_increment(db, user_id, day, limit):
         exists = db.query(models.AiUsage).filter_by(user_id=user_id, day=day).first()
         if exists is not None:
@@ -84,12 +102,3 @@ def refund(db: Session, user_id: int, day: date) -> None:
         .values(count=models.AiUsage.count - 1)
     )
     db.commit()
-
-
-def charge_ai_call(user: WritableUser, db: DB) -> tuple[int, date]:
-    """Dependency: spends one of the user's daily AI calls (429 when none are left)."""
-    user_id: int = user.id  # type: ignore[assignment]
-    return user_id, consume(db, user_id)
-
-
-AiCharge = Annotated[tuple[int, date], Depends(charge_ai_call)]
