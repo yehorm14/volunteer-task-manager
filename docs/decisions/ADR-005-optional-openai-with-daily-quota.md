@@ -22,5 +22,8 @@ Keep AI features optional and server-side, with a database-backed daily quota ch
 - Harder: every failure path must refund correctly (refusals and unexpected errors do not yet); the quota is charged before request validation (issue #64). OpenAI calls have no `max_tokens` and the model name is hard-coded.
 - Task text is sent to OpenAI; the privacy note for users should say so.
 
+## Status update 2026-12-16
+The gaps listed under Consequences are fixed (PR #82): the quota is charged inside the handler after validation and refunded on any failure, refusals included; calls set `max_tokens` and the model name is a named constant in `backend/ai_client.py`. A site-wide daily cap, `AI_GLOBAL_DAILY_LIMIT` (default 300), was added on top of the per-account quota (PR #81). The decision itself is unchanged.
+
 ## Advisor notes
 Approved with changes 2026-12-16. The quota is per account, so wording says "per account". Set a monthly budget limit on the OpenAI project as a backstop. Fix #64 and the refund gaps as one change: charge inside the handler after validation, refund on any non-success.
