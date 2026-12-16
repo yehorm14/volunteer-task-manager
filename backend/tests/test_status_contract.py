@@ -82,6 +82,7 @@ def test_database_constraint_rejects_bad_status():
     assert models.Task.__table__.c.status.nullable is False
 
 
+@pytest.mark.sqlite_only(reason="bypasses the status CHECK and NOT NULL constraints with SQLite PRAGMAs to fake a legacy row")
 def test_legacy_status_is_still_listed(client, auth_headers):
     """A row that slipped past normalisation must not break GET /tasks."""
     from backend.database import get_db
@@ -95,6 +96,7 @@ def test_legacy_status_is_still_listed(client, auth_headers):
     assert r.status_code == 200 and r.json()[0]["status"] == "In Progress"
 
 
+@pytest.mark.sqlite_only(reason="bypasses the status CHECK and NOT NULL constraints with SQLite PRAGMAs to fake a legacy row")
 def test_null_title_legacy_row_is_repaired_listed_and_editable(client, auth_headers):
     from backend.database import get_db
 

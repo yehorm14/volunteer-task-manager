@@ -84,4 +84,4 @@ flowchart LR
 - Migrations run in every worker at startup with no lock; safe on one worker, racy on several.
 - The dashboard loads every page of tasks before rendering (issue #59).
 - No index on `tasks.owner_id`, which every task query filters on, while unused b-tree indexes exist on `tasks.title` and `tasks.description` (`backend/models.py:32-33`). The description index covers a 5000-character column, which Postgres may reject for long, poorly compressible values.
-- Backend behaviour is tested on SQLite; Postgres CI covers migrations and one authenticated flow only.
+- Two backend tests that fake legacy rows only run on SQLite (`sqlite_only`); everything else runs on SQLite and, in CI, on Postgres 16.

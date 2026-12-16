@@ -123,9 +123,9 @@ Backend tests run with `python -m pytest` from the repo root. They use an in-mem
 - Demo seeding: creation, idempotency and startup seeding.
 - Public sample workspace: off by default, passwordless token, three statuses visible, every write and both AI endpoints answer 403, real accounts unaffected.
 
-The migration tests run on SQLite by default; set `TEST_DATABASE_URL` (a Postgres server where the user may create databases) to run them on Postgres too. They create and drop a uniquely named database per test.
+By default every test uses SQLite and needs no services. Set `TEST_DATABASE_URL` (a Postgres server where the user may create databases) to run the whole suite on Postgres: the API tests share one throwaway database whose tables are recreated for each test, and the migration tests also run on Postgres with a uniquely named database per test. Two tests that fake legacy rows with SQLite PRAGMAs are marked `sqlite_only` and skipped there.
 
-CI (`.github/workflows/ci.yml`) runs `ruff check .` and the backend tests, a Postgres job (migrations through the CLI, then `backend/tests/test_migrations.py` against a Postgres 16 service), then on the frontend `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, the Playwright e2e tests and `npm run build`.
+CI (`.github/workflows/ci.yml`) runs `ruff check .` and the backend tests, a Postgres job (migrations through the CLI, then the whole backend suite against a Postgres 16 service), then on the frontend `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, the Playwright e2e tests and `npm run build`.
 
 ### Frontend tests
 

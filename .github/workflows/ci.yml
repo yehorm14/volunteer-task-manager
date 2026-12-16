@@ -70,8 +70,8 @@ jobs:
           python -m backend.migrate
           python -m backend.migrate  # repeat run is a no-op
           python -m backend.migrate --check
-      - name: Migrations and authenticated task flow on Postgres (includes an app restart)
-        run: python -m pytest -q backend/tests/test_migrations.py
+      - name: Whole backend suite on Postgres (migrations, app restart and every API test)
+        run: python -m pytest -q
 
   frontend:
     runs-on: ubuntu-latest
