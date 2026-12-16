@@ -1,0 +1,13 @@
+target-version = "py313"
+line-length = 120
+extend-exclude = ["frontend", "backend/migrations/versions"]
+
+[lint]
+# pyflakes, pycodestyle errors, isort. Conservative on purpose; widen once this stays green.
+select = ["F", "E", "I"]
+# Long lines are not reformatted until the owner agrees to a repo-wide format.
+ignore = ["E501"]
+
+[lint.per-file-ignores]
+# Tests set environment variables before importing the app.
+"backend/tests/conftest.py" = ["E402"]

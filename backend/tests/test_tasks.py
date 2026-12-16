@@ -1,3 +1,6 @@
+import pytest
+
+
 def make_task(client, headers, **overrides):
     payload = {"title": "Pack food boxes", "description": "Saturday, 10am"} | overrides
     r = client.post("/tasks", json=payload, headers=headers)
@@ -68,8 +71,6 @@ def test_user_cannot_read_update_or_delete_others_task(client, auth_headers, oth
 
 
 # ── Status contract ─────────────────────────────────────────
-
-import pytest
 
 
 @pytest.mark.parametrize("status", ["pending", "in_progress", "completed"])
