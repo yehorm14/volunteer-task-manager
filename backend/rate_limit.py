@@ -14,6 +14,10 @@ from fastapi import HTTPException, Request, status
 
 DEFAULT_AUTH_RATE_LIMIT = 5
 DEFAULT_AUTH_RATE_WINDOW_SECONDS = 60
+# New accounts per IP per day, on top of the per-minute limit, so one client cannot
+# create many accounts (each with its own AI quota) in a day.
+DEFAULT_REGISTER_DAILY_LIMIT = 20
+DAY_SECONDS = 24 * 60 * 60
 
 # Replaced in tests with a fake clock; must return seconds as a float.
 clock = time.monotonic
@@ -25,6 +29,8 @@ _lock = threading.Lock()
 # Ordered least- to most-recently seen; the oldest keys are evicted once MAX_TRACKED_KEYS is exceeded.
 _hits: "OrderedDict[tuple[str, str], deque[float]]" = OrderedDict()
 _last_prune = 0.0
+# Window length (seconds) of each bucket seen so far, for pruning.
+_windows: dict[str, int] = {}
 
 
 def _env_positive_int(name: str, default: int) -> int:
@@ -45,6 +51,7 @@ def reset() -> None:
     global _last_prune
     with _lock:
         _hits.clear()
+        _windows.clear()
         _last_prune = 0.0
 
 
@@ -69,13 +76,25 @@ def limit_auth_attempts(request: Request) -> None:
     """Dependency: 429 once one IP exceeds the allowed attempts per window on this route."""
     limit = _env_positive_int("AUTH_RATE_LIMIT", DEFAULT_AUTH_RATE_LIMIT)
     window = _env_positive_int("AUTH_RATE_WINDOW_SECONDS", DEFAULT_AUTH_RATE_WINDOW_SECONDS)
+    _check(request.url.path, client_ip(request), limit, window)
+
+
+def limit_registrations_per_day(request: Request) -> None:
+    """Dependency: 429 once one IP has registered REGISTER_DAILY_LIMIT accounts in 24 hours."""
+    limit = _env_positive_int("REGISTER_DAILY_LIMIT", DEFAULT_REGISTER_DAILY_LIMIT)
+    _check("register-per-day", client_ip(request), limit, DAY_SECONDS)
+
+
+def _check(bucket: str, ip: str, limit: int, window: int) -> None:
     global _last_prune
-    key = (request.url.path, client_ip(request))
+    key = (bucket, ip)
     now = clock()
     with _lock:
+        _windows[bucket] = window
         if now - _last_prune >= window or now < _last_prune:  # at most once per window, not per request
             _last_prune = now
-            for k in [k for k, v in _hits.items() if not v or v[-1] <= now - window]:
+            # Each key expires after its own bucket's window, so the daily bucket is not pruned early.
+            for k in [k for k, v in _hits.items() if not v or v[-1] <= now - _windows.get(k[0], window)]:
                 del _hits[k]
         hits = _hits.get(key)
         if hits is None:

@@ -35,8 +35,15 @@ def get_secret_key() -> str:
     return key
 
 
+ALLOWED_ALGORITHMS = ("HS256", "HS384", "HS512")
+
+
 def _algorithm() -> str:
-    return os.getenv("ALGORITHM", "HS256")
+    """The JWT signing algorithm. Only the HMAC family is allowed (the key is a shared secret)."""
+    value = (os.getenv("ALGORITHM") or "HS256").strip()
+    if value not in ALLOWED_ALGORITHMS:
+        raise RuntimeError(f"ALGORITHM must be one of {', '.join(ALLOWED_ALGORITHMS)}, got {value!r}.")
+    return value
 
 
 def _expire_minutes() -> int:
@@ -51,6 +58,10 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     if len(password_bytes) > MAX_PASSWORD_BYTES:
         return False  # cannot match any stored hash; avoids a bcrypt ValueError
     return bcrypt.checkpw(password_bytes, hashed_password.encode("utf-8"))
+
+# A valid bcrypt hash of a random throwaway password, checked when a login names an unknown email.
+DUMMY_PASSWORD_HASH = bcrypt.hashpw(os.urandom(16).hex().encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
 
 def get_password_hash(password: str) -> str:
     # Generate a random salt and hash the password
