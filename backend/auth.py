@@ -1,11 +1,11 @@
 import os
-import bcrypt
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
+import bcrypt
+import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-import jwt
 from sqlalchemy.orm import Session
 
 from . import models

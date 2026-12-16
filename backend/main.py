@@ -7,8 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import auth
 from .database import init_db
+from .routers import ai, tasks
+from .routers import auth as auth_router
 from .seed_demo import seed_demo_from_env
-from .routers import ai, auth as auth_router, tasks
 
 DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
 

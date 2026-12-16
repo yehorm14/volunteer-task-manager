@@ -1,7 +1,9 @@
-from sqlalchemy import Column, Index, func, Integer, String, Boolean, Date, ForeignKey, CheckConstraint, false
+from sqlalchemy import Boolean, CheckConstraint, Column, Date, ForeignKey, Index, Integer, String, false, func
 from sqlalchemy.orm import relationship
+
 from .database import Base
 from .task_status import DEFAULT_STATUS, TASK_STATUSES
+
 
 class User(Base):
     __tablename__ = "users"
