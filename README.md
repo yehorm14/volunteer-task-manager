@@ -113,7 +113,7 @@ The user is created at startup, or on demand with `python -m backend.seed_demo`.
 
 ## Tests
 
-Backend tests (124), run with `python -m pytest` from the repo root. They use an in-memory SQLite database per test and never read `.env`. They cover:
+Backend tests run with `python -m pytest` from the repo root. They use an in-memory SQLite database per test and never read `.env`. They cover:
 
 - Auth: registration, duplicate emails, password length rules (8 characters minimum, 72 bytes maximum), login, JWT validity, rejected tokens.
 - Tasks: create, list, update and delete, plus ownership checks (another user gets 404) and auth required on every route.
@@ -125,7 +125,7 @@ Backend tests (124), run with `python -m pytest` from the repo root. They use an
 
 The migration tests run on SQLite by default; set `TEST_DATABASE_URL` (a Postgres server where the user may create databases) to run them on Postgres too. They create and drop a uniquely named database per test.
 
-CI (`.github/workflows/ci.yml`) runs the backend tests, a Postgres job (migrations through the CLI, then `backend/tests/test_migrations.py` against a Postgres 16 service), then on the frontend `npm ci`, `npm run typecheck`, `npm test` and `npm run build`.
+CI (`.github/workflows/ci.yml`) runs `ruff check .` and the backend tests, a Postgres job (migrations through the CLI, then `backend/tests/test_migrations.py` against a Postgres 16 service), then on the frontend `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, the Playwright e2e tests and `npm run build`.
 
 ### Frontend tests
 
