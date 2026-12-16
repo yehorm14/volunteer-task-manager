@@ -118,8 +118,10 @@ def test_demo_token_stays_read_only_after_demo_public_is_removed(client, public_
 
 
 def test_demo_token_is_short_lived(client, public_demo):
-    import jwt, os
+    import os
     from datetime import datetime, timezone
+
+    import jwt
 
     token = client.post("/auth/demo").json()["access_token"]
     payload = jwt.decode(token, os.environ["SECRET_KEY"], algorithms=["HS256"])

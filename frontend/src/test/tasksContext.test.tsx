@@ -17,6 +17,7 @@ function Probe() {
       <button onClick={() => void fetchTasks()}>reload</button>
       <button onClick={() => void editTask(1, { title: 'Renamed' }).catch(() => undefined)}>rename</button>
       <button onClick={() => void editTask(1, { status: 'completed' }).catch(() => undefined)}>complete</button>
+      <button onClick={() => void editTask(1, { status: 'in_progress' }).catch(() => undefined)}>start</button>
     </div>
   )
 }
@@ -80,5 +81,90 @@ describe('TasksProvider', () => {
     // (A snapshot-based rollback would put the task back to pending and undo the successful edit.)
     await delay(250)
     expect(screen.getByText('1:Original:completed')).toBeInTheDocument()
+  })
+})
+
+
+describe('quick successive status changes (issue #65)', () => {
+  it('sends edits in order so the latest choice wins on screen and on the server', async () => {
+    seed([{ title: 'Task', status: 'pending' }])
+    const order: string[] = []
+    let inFlight = 0
+    let maxInFlight = 0
+    server.use(
+      http.patch('/api/tasks/:id', async ({ request }) => {
+        const body = (await request.json()) as Record<string, string>
+        inFlight++
+        maxInFlight = Math.max(maxInFlight, inFlight)
+        order.push(body.status)
+        // The first change is slow: without ordering its response would land last.
+        await delay(body.status === 'in_progress' ? 150 : 0)
+        Object.assign(db.tasks[0], body)
+        inFlight--
+        return HttpResponse.json({ ...db.tasks[0] })
+      })
+    )
+    const user = userEvent.setup()
+    renderProbe()
+    await screen.findByText('1:Task:pending')
+
+    await user.click(screen.getByText('start'))
+    await user.click(screen.getByText('complete'))
+    expect(screen.getByText('1:Task:completed')).toBeInTheDocument() // optimistic: latest intent
+
+    await delay(300)
+    expect(order).toEqual(['in_progress', 'completed'])
+    expect(maxInFlight).toBe(1)
+    expect(db.tasks[0].status).toBe('completed')
+    expect(screen.getByText('1:Task:completed')).toBeInTheDocument()
+
+    await user.click(screen.getByText('reload'))
+    expect(await screen.findByText('1:Task:completed')).toBeInTheDocument()
+  })
+
+  it('when the newer change fails, shows what the server saved from the older one', async () => {
+    seed([{ title: 'Task', status: 'pending' }])
+    server.use(
+      http.patch('/api/tasks/:id', async ({ request }) => {
+        const body = (await request.json()) as Record<string, string>
+        if (body.status === 'completed') return HttpResponse.json({ detail: 'nope' }, { status: 500 })
+        await delay(50)
+        Object.assign(db.tasks[0], body)
+        return HttpResponse.json({ ...db.tasks[0] })
+      })
+    )
+    const user = userEvent.setup()
+    renderProbe()
+    await screen.findByText('1:Task:pending')
+
+    await user.click(screen.getByText('start'))
+    await user.click(screen.getByText('complete'))
+    await delay(200)
+    expect(screen.getByText('1:Task:in_progress')).toBeInTheDocument()
+    expect(db.tasks[0].status).toBe('in_progress')
+  })
+
+  it('when the older change fails, keeps the newer successful one', async () => {
+    seed([{ title: 'Task', status: 'pending' }])
+    server.use(
+      http.patch('/api/tasks/:id', async ({ request }) => {
+        const body = (await request.json()) as Record<string, string>
+        if (body.status === 'in_progress') {
+          await delay(50)
+          return HttpResponse.json({ detail: 'nope' }, { status: 500 })
+        }
+        Object.assign(db.tasks[0], body)
+        return HttpResponse.json({ ...db.tasks[0] })
+      })
+    )
+    const user = userEvent.setup()
+    renderProbe()
+    await screen.findByText('1:Task:pending')
+
+    await user.click(screen.getByText('start'))
+    await user.click(screen.getByText('complete'))
+    await delay(200)
+    expect(screen.getByText('1:Task:completed')).toBeInTheDocument()
+    expect(db.tasks[0].status).toBe('completed')
   })
 })

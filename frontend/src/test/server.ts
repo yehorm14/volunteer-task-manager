@@ -45,7 +45,15 @@ export const handlers = [
     const url = new URL(request.url)
     const offset = Number(url.searchParams.get('offset') ?? 0)
     const limit = Number(url.searchParams.get('limit') ?? 100)
-    return HttpResponse.json(db.tasks.slice(offset, offset + limit))
+    const status = url.searchParams.get('status')
+    const rows = status ? db.tasks.filter((t) => t.status === status) : db.tasks
+    return HttpResponse.json(rows.slice(offset, offset + limit))
+  }),
+
+  http.get(`${API}/tasks/totals`, () => {
+    const by_status: Record<string, number> = { pending: 0, in_progress: 0, completed: 0 }
+    for (const t of db.tasks) if (t.status in by_status) by_status[t.status]++
+    return HttpResponse.json({ total: db.tasks.length, by_status })
   }),
 
   http.post(`${API}/tasks`, async ({ request }) => {

@@ -28,8 +28,23 @@ const statsConfig = [
 
 export default function Dashboard() {
   const { isDemo } = useAuth()
-  const { tasks, isLoading, error, fetchTasks, addTask, editTask, removeTask } = useTasks()
-  const [filter, setFilter] = useState<FilterStatus>('all')
+  const {
+    tasks,
+    isLoading,
+    error,
+    hasMore,
+    isLoadingMore,
+    loadMoreError,
+    loadMore,
+    totals,
+    statusFilter,
+    setStatusFilter,
+    fetchTasks,
+    addTask,
+    editTask,
+    removeTask,
+  } = useTasks()
+  const filter: FilterStatus = statusFilter ?? 'all'
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
@@ -38,12 +53,18 @@ export default function Dashboard() {
   // Failure of a status change or delete; the list has already been restored when this shows.
   const [actionError, setActionError] = useState<string | null>(null)
 
+  // Totals cover every task on the server; if they could not be loaded, count what is loaded.
   const counts: Record<TaskStatus, number> = {
-    pending: tasks.filter((t) => t.status === 'pending').length,
-    in_progress: tasks.filter((t) => t.status === 'in_progress').length,
-    completed: tasks.filter((t) => t.status === 'completed').length,
+    pending: totals?.by_status.pending ?? tasks.filter((t) => t.status === 'pending').length,
+    in_progress: totals?.by_status.in_progress ?? tasks.filter((t) => t.status === 'in_progress').length,
+    completed: totals?.by_status.completed ?? tasks.filter((t) => t.status === 'completed').length,
   }
+  const totalCount = totals?.total ?? tasks.length
+  // With a filter chosen, keep the tabs visible even if it matches nothing, so the user can go back to All.
+  const hasAnyTasks = totalCount > 0 || tasks.length > 0 || statusFilter !== null
 
+  // The server already limits the list to the chosen status; this also hides a task whose status
+  // was just changed away from it.
   const filtered = filter === 'all' ? tasks : tasks.filter((t) => t.status === filter)
 
   function openCreate(event: MouseEvent<HTMLButtonElement>) {
@@ -103,7 +124,7 @@ export default function Dashboard() {
         <div>
           <h1 className="text-2xl font-bold text-slate-100">My Tasks</h1>
           <p className="text-slate-400 text-sm mt-1">
-            {tasks.length} task{tasks.length !== 1 ? 's' : ''} total
+            {totalCount} task{totalCount !== 1 ? 's' : ''} total
           </p>
         </div>
         {!isDemo && <Button ref={headerCreateButton} onClick={openCreate}>+ New task</Button>}
@@ -137,7 +158,7 @@ export default function Dashboard() {
       )}
 
       {/* Stats row */}
-      {tasks.length > 0 && (
+      {hasAnyTasks && (
         <div className="grid grid-cols-3 gap-4 mb-8">
           {statsConfig.map(({ key, label, colorClass }) => (
             <div key={key} className="bg-slate-900 border border-slate-800 rounded-xl p-4">
@@ -149,12 +170,12 @@ export default function Dashboard() {
       )}
 
       {/* Filter tabs */}
-      {tasks.length > 0 && (
+      {hasAnyTasks && (
         <div className="flex gap-2 flex-wrap mb-6">
           {FILTER_TABS.map((tab) => (
             <button
               key={tab.value}
-              onClick={() => setFilter(tab.value)}
+              onClick={() => setStatusFilter(tab.value === 'all' ? null : tab.value)}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
                 filter === tab.value
                   ? 'bg-brand-600 text-white'
@@ -174,7 +195,7 @@ export default function Dashboard() {
         </div>
       ) : error ? (
         <ErrorState message={error} onRetry={fetchTasks} />
-      ) : tasks.length === 0 ? (
+      ) : !hasAnyTasks ? (
         <EmptyState
           title="No tasks yet"
           description="Create your first task to get started tracking your volunteer work."
@@ -192,7 +213,7 @@ export default function Dashboard() {
             </svg>
           }
         />
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && !hasMore ? (
         <EmptyState
           title={`No ${filter.replace('_', ' ')} tasks`}
           description="Try a different filter or create a new task."
@@ -208,6 +229,19 @@ export default function Dashboard() {
               readOnly={isDemo}
             />
           ))}
+        </div>
+      )}
+
+      {!isLoading && !error && hasMore && (
+        <div className="mt-6 flex flex-col items-center gap-2">
+          {loadMoreError && (
+            <p role="alert" className="text-sm text-red-300">
+              {loadMoreError} Your loaded tasks are still here.
+            </p>
+          )}
+          <Button variant="secondary" onClick={() => void loadMore()} isLoading={isLoadingMore}>
+            {loadMoreError ? 'Try again' : 'Load more tasks'}
+          </Button>
         </div>
       )}
 

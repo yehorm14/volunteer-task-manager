@@ -8,9 +8,15 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same pull request cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,10 +27,13 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r backend/requirements-dev.txt
+      - name: Lint
+        run: ruff check .
       - run: python -m pytest -q
 
   postgres:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -61,11 +70,12 @@ jobs:
           python -m backend.migrate
           python -m backend.migrate  # repeat run is a no-op
           python -m backend.migrate --check
-      - name: Migrations and authenticated task flow on Postgres (includes an app restart)
-        run: python -m pytest -q backend/tests/test_migrations.py
+      - name: Whole backend suite on Postgres (migrations, app restart and every API test)
+        run: python -m pytest -q
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
@@ -79,6 +89,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npx playwright install chromium --with-deps
