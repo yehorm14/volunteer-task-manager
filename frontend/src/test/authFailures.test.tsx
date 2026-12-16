@@ -60,3 +60,40 @@ describe('task detail deletion failure', () => {
     await vi.waitFor(() => expect(attempts).toBe(2))
   })
 })
+
+describe('readable errors (issue #76)', () => {
+  it('shows a validation message on login instead of the raw detail array', async () => {
+    server.use(
+      http.post('/api/auth/login', () =>
+        HttpResponse.json(
+          { detail: [{ loc: ['body', 'username'], msg: 'Field required', type: 'missing' }] },
+          { status: 422 }
+        )
+      )
+    )
+    const user = userEvent.setup()
+    renderApp('/login', { signedIn: false })
+    await user.type(screen.getByLabelText('Email'), 'vol@example.com')
+    await user.type(screen.getByLabelText('Password'), 'x')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('Field required')).toBeInTheDocument()
+  })
+
+  it('says "not found" on task detail only for a 404', async () => {
+    server.use(http.get('/api/tasks/:id', () => HttpResponse.json({ detail: 'Task not found' }, { status: 404 })))
+    renderApp('/tasks/99')
+    expect(await screen.findByText('Task not found or you do not have access.')).toBeInTheDocument()
+  })
+
+  it('shows a retryable message on task detail for a server or network error', async () => {
+    server.use(http.get('/api/tasks/:id', () => HttpResponse.json({ detail: 'Database is busy' }, { status: 500 })))
+    renderApp('/tasks/1')
+    expect(await screen.findByText(/The task could not be loaded\. Database is busy/)).toBeInTheDocument()
+    expect(screen.queryByText(/not found/i)).not.toBeInTheDocument()
+
+    server.use(http.get('/api/tasks/:id', () => HttpResponse.error()))
+    renderApp('/tasks/2')
+    expect(await screen.findByText(/The server could not be reached/)).toBeInTheDocument()
+  })
+})
