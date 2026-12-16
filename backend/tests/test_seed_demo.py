@@ -48,3 +48,30 @@ def test_startup_seeds_demo_user_and_login_works(monkeypatch):
         assert r.status_code == 200
         headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
         assert len(c.get("/tasks", headers=headers).json()) == len(SAMPLE_TASKS)
+
+
+def test_sample_workspace_covers_every_status():
+    from backend.task_status import TASK_STATUSES
+
+    assert len(SAMPLE_TASKS) >= 8
+    assert {status for _, _, status in SAMPLE_TASKS} == set(TASK_STATUSES)
+
+
+def test_seed_tops_up_a_demo_user_from_an_older_sample_list(db):
+    seed_demo(db, "demo@example.com", "demo-password")
+    user = db.query(models.User).filter_by(email="demo@example.com").one()
+    db.query(models.Task).filter(models.Task.title == SAMPLE_TASKS[-1][0]).delete()
+    db.commit()
+
+    assert seed_demo(db, "demo@example.com", "demo-password") is True
+    db.refresh(user)
+    assert sorted(t.title for t in user.tasks) == sorted(t[0] for t in SAMPLE_TASKS)
+
+
+def test_seed_never_adds_tasks_to_a_real_account(db):
+    from backend import auth
+
+    db.add(models.User(email="demo@example.com", hashed_password=auth.get_password_hash("pw123456"), is_demo=False))
+    db.commit()
+    assert seed_demo(db, "demo@example.com", "demo-password") is False
+    assert db.query(models.Task).count() == 0
