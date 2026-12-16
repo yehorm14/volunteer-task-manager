@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .. import auth, demo, models, schemas
 from ..deps import DB
-from ..rate_limit import limit_auth_attempts
+from ..rate_limit import limit_auth_attempts, limit_registrations_per_day
 
 DEMO_TOKEN_MINUTES = 15
 
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
     "/register",
     response_model=schemas.UserResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(limit_auth_attempts)],
+    dependencies=[Depends(limit_auth_attempts), Depends(limit_registrations_per_day)],
 )
 def register_user(user_in: schemas.UserCreate, db: DB):
     # user_in.email is already validated and lower-cased by the schema.
@@ -47,6 +47,10 @@ def login_for_access_token(
 ):
     user = db.query(models.User).filter(models.User.email == schemas.normalize_email(form_data.username)).first()
 
+    if user is None:
+        # Spend the same bcrypt time as for a real account, so response time does not reveal
+        # which emails are registered.
+        auth.verify_password(form_data.password, auth.DUMMY_PASSWORD_HASH)
     if not user or not user.is_active or not auth.verify_password(form_data.password, user.hashed_password):  # type: ignore
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -58,7 +62,7 @@ def login_for_access_token(
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-@router.post("/demo", response_model=schemas.Token)
+@router.post("/demo", response_model=schemas.Token, dependencies=[Depends(limit_auth_attempts)])
 def login_to_sample_workspace(db: DB):
     """Passwordless sign-in to the shared read-only sample workspace (404 unless DEMO_PUBLIC=1)."""
     if not demo.is_public_demo_enabled():

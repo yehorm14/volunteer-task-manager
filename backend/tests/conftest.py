@@ -21,7 +21,8 @@ from backend.main import create_app
 @pytest.fixture(autouse=True)
 def _fresh_rate_limits(monkeypatch):
     """Every test starts with empty per-IP counters and the proxy/limit env at its defaults."""
-    for name in ("AUTH_RATE_LIMIT", "AUTH_RATE_WINDOW_SECONDS", "TRUST_PROXY_HEADERS", "TRUSTED_PROXY_HOPS", "AI_DAILY_LIMIT"):
+    for name in ("AUTH_RATE_LIMIT", "AUTH_RATE_WINDOW_SECONDS", "TRUST_PROXY_HEADERS", "TRUSTED_PROXY_HOPS", "AI_DAILY_LIMIT",
+                 "AI_GLOBAL_DAILY_LIMIT", "REGISTER_DAILY_LIMIT", "ALGORITHM", "CORS_ORIGINS"):
         monkeypatch.delenv(name, raising=False)
     rate_limit.reset()
     yield
