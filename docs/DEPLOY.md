@@ -30,7 +30,9 @@ Generate a secret key with `python -c "import secrets; print(secrets.token_urlsa
 - Frontend on Vercel: set the project root to `frontend` and add `VITE_API_URL` with the API URL. It is read at build time, so redeploy after changing it. `vercel.json` rewrites all routes to `index.html`.
 - Security headers: `frontend/vercel.json` sends a Content-Security-Policy, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options` on every route. Its `connect-src` allows `'self'` and `https://*.onrender.com`, where the API runs. If the API moves to another host, add that origin to `connect-src` (for example `connect-src 'self' https://api.example.org`) and redeploy the frontend; otherwise the browser blocks every API call. To tighten it, replace `https://*.onrender.com` with the exact API URL. Vercel adds HSTS on its own domains.
 
-SQLite on Render's free tier is ephemeral. Point `DATABASE_URL` at a Postgres database to keep data. CI runs the migrations and an authenticated task flow, including an app restart, against a real Postgres 16 server.
+SQLite on Render's free tier is ephemeral. Point `DATABASE_URL` at a Postgres database to keep data. When `DATABASE_URL` is unset on a hosted instance (`RENDER`, `DYNO`, `FLY_APP_NAME` or `RAILWAY_ENVIRONMENT` is set), the API logs a warning at startup that data will be lost on redeploy.
+
+The health check (`GET /`, `healthCheckPath` in `render.yaml`) runs `SELECT 1` and returns 503 with `{"detail": "Database unavailable"}` when the database cannot be reached. CI runs the migrations and an authenticated task flow, including an app restart, against a real Postgres 16 server.
 
 ## Task status contract and legacy data
 
@@ -74,9 +76,9 @@ A database created by an older version has the `users` and `tasks` tables but no
 
 A visitor can look around without an account, a password or an AI key.
 
-1. API: set `DEMO_USER_EMAIL` (for example `demo@example.com`, a made-up address) and `DEMO_PUBLIC=1`. At startup the API creates that user with the three made-up sample tasks from `backend/seed_demo.py` (one pending, one in progress, one completed) and never needs its password, so leave `DEMO_USER_PASSWORD` unset.
+1. API: set `DEMO_USER_EMAIL` (for example `demo@example.com`, a made-up address) and `DEMO_PUBLIC=1`. At startup the API creates that user with the eight made-up sample tasks from `backend/seed_demo.py` (three pending, three in progress, two completed; a demo user seeded from an older, shorter list gets the new tasks at the next startup) and never needs its password, so leave `DEMO_USER_PASSWORD` unset.
 2. Frontend: build with `VITE_DEMO_ENABLED=true` (plus `VITE_API_URL`). The landing and sign-in pages then show "Try the sample workspace".
-3. Check it: `curl -X POST $API/auth/demo` returns a token; with it, `GET /tasks` lists the three sample tasks and `POST /tasks` answers 403.
+3. Check it: `curl -X POST $API/auth/demo` returns a token; with it, `GET /tasks` lists the eight sample tasks and `POST /tasks` answers 403.
 
 How it is isolated: everyone shares the one demo user, but that user is read-only. Creating, editing and deleting tasks and both AI endpoints return 403 for it (also if someone signs in with its password). Tokens from `/auth/demo` carry a `demo` claim and last 15 minutes, and stay read-only even if you later remove `DEMO_PUBLIC`, so visitors cannot change or fill the data, spend AI credits or see anyone else's tasks. Real accounts are separate and unaffected. `POST /auth/demo` returns 404 unless `DEMO_PUBLIC=1`, so nothing is exposed by default. There is no rate limiting; if the API is public, put it behind your host's protection.
 
