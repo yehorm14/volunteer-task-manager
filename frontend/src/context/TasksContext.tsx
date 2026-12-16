@@ -27,6 +27,19 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const tasksRef = useRef<Task[]>([])
   const latestFetch = useRef(0)
   const mutations = useRef(0)
+  // Last state the server confirmed for each task, used to roll back a failed edit.
+  const confirmed = useRef(new Map<number, Task>())
+  // Edits to one task run one after another, so the server applies them in the order the user
+  // made them and the last edit wins there as well as on screen.
+  const editQueue = useRef(new Map<number, Promise<unknown>>())
+  // The newest edit of each `${taskId}:${field}`; an older edit never overwrites or rolls back a field
+  // that a newer edit has changed.
+  const fieldOwner = useRef(new Map<string, number>())
+  const editSeq = useRef(0)
+
+  function confirm(task: Task) {
+    confirmed.current.set(task.id, task)
+  }
 
   function commit(updater: (prev: Task[]) => Task[]) {
     tasksRef.current = updater(tasksRef.current)
@@ -47,6 +60,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         // The list was read before a create/edit/delete finished, so it may
         // not include that change: read it again instead of showing old data.
         if (mutations.current !== mutationsAtStart && attempt < maxAttempts) continue
+        confirmed.current = new Map(data.map((t) => [t.id, t]))
         commit(() => data)
         break
       } catch {
@@ -67,6 +81,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     mutations.current++
     try {
       const task = await api.createTask(data)
+      confirm(task)
       commit((prev) => [task, ...prev])
       return task
     } finally {
@@ -77,6 +92,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   function insertTask(task: Task) {
     // A fetch that started before this task was saved may not include it: make it re-read.
     mutations.current += 2
+    confirm(task)
     commit((prev) =>
       prev.some((t) => t.id === task.id)
         ? prev.map((t) => (t.id === task.id ? task : t))
@@ -86,24 +102,49 @@ export function TasksProvider({ children }: { children: ReactNode }) {
 
   async function editTask(id: number, data: TaskUpdate): Promise<Task> {
     mutations.current++
+    const seq = ++editSeq.current
+    const keys = Object.keys(data) as (keyof TaskUpdate)[]
+    for (const key of keys) fieldOwner.current.set(`${id}:${key}`, seq)
+    const ownedByThisEdit = (key: string) => fieldOwner.current.get(`${id}:${key}`) === seq
     const before = tasksRef.current.find((t) => t.id === id)
     // Optimistic update
     commit((prev) => prev.map((t) => (t.id === id ? { ...t, ...data } : t)))
+
+    const previous = editQueue.current.get(id) ?? Promise.resolve()
+    const request = previous.catch(() => undefined).then(() => api.updateTask(id, data))
+    const settled = request.catch(() => undefined)
+    editQueue.current.set(id, settled)
     try {
-      const updated = await api.updateTask(id, data)
-      commit((prev) => prev.map((t) => (t.id === id ? updated : t)))
+      const updated = await request
+      confirm(updated)
+      // Fields that a newer, still pending edit changed keep their newer value; that edit's own
+      // response (sent after this one) brings the final state.
+      commit((prev) =>
+        prev.map((t) => {
+          if (t.id !== id) return t
+          const merged: Task = { ...updated }
+          for (const [ownerKey, ownerSeq] of fieldOwner.current) {
+            const [taskId, field] = ownerKey.split(':')
+            if (Number(taskId) === id && ownerSeq > seq) {
+              ;(merged as unknown as Record<string, unknown>)[field] = (t as unknown as Record<string, unknown>)[field]
+            }
+          }
+          return merged
+        })
+      )
       return updated
     } catch (err) {
-      // Roll back only the fields this edit changed, and only if nothing else has
-      // changed them since, so a concurrent successful edit is not undone.
-      if (before) {
+      // Roll back only the fields this edit still owns, to what the server last confirmed, so a
+      // newer edit (successful or still pending) is never undone.
+      const base = confirmed.current.get(id) ?? before
+      if (base) {
         commit((prev) =>
           prev.map((t) => {
             if (t.id !== id) return t
             const restored: Task = { ...t }
-            for (const key of Object.keys(data) as (keyof TaskUpdate)[]) {
-              if (t[key] === data[key]) {
-                ;(restored as unknown as Record<string, unknown>)[key] = before[key]
+            for (const key of keys) {
+              if (ownedByThisEdit(key)) {
+                ;(restored as unknown as Record<string, unknown>)[key] = base[key]
               }
             }
             return restored
@@ -112,6 +153,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       }
       throw err
     } finally {
+      for (const key of keys) if (ownedByThisEdit(key)) fieldOwner.current.delete(`${id}:${key}`)
+      if (editQueue.current.get(id) === settled) editQueue.current.delete(id)
       mutations.current++
     }
   }
