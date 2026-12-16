@@ -1,0 +1,24 @@
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { HttpResponse, fakeToken, http, server } from './server'
+import { renderApp } from './renderApp'
+
+// DEMO_ENABLED is read from the build environment once, so this file turns it on for every test in it.
+vi.mock('../services/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/api')>()),
+  DEMO_ENABLED: true,
+}))
+
+describe('landing with the sample workspace enabled', () => {
+  it('shows the demo button and opens the read-only workspace', async () => {
+    server.use(
+      http.post('/api/auth/demo', () => HttpResponse.json({ access_token: fakeToken('demo@example.com'), token_type: 'bearer' }))
+    )
+    const user = userEvent.setup()
+    renderApp('/', { signedIn: false })
+
+    await user.click(await screen.findByRole('button', { name: 'Try the sample workspace' }))
+    expect(await screen.findByRole('heading', { name: 'My Tasks' })).toBeInTheDocument()
+  })
+})
