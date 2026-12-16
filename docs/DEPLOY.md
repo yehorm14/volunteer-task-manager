@@ -30,7 +30,9 @@ Generate a secret key with `python -c "import secrets; print(secrets.token_urlsa
 - Frontend on Vercel: set the project root to `frontend` and add `VITE_API_URL` with the API URL. It is read at build time, so redeploy after changing it. `vercel.json` rewrites all routes to `index.html`.
 - Security headers: `frontend/vercel.json` sends a Content-Security-Policy, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options` on every route. Its `connect-src` allows `'self'` and `https://*.onrender.com`, where the API runs. If the API moves to another host, add that origin to `connect-src` (for example `connect-src 'self' https://api.example.org`) and redeploy the frontend; otherwise the browser blocks every API call. To tighten it, replace `https://*.onrender.com` with the exact API URL. Vercel adds HSTS on its own domains.
 
-SQLite on Render's free tier is ephemeral. Point `DATABASE_URL` at a Postgres database to keep data. CI runs the migrations and an authenticated task flow, including an app restart, against a real Postgres 16 server.
+SQLite on Render's free tier is ephemeral. Point `DATABASE_URL` at a Postgres database to keep data. When `DATABASE_URL` is unset on a hosted instance (`RENDER`, `DYNO`, `FLY_APP_NAME` or `RAILWAY_ENVIRONMENT` is set), the API logs a warning at startup that data will be lost on redeploy.
+
+The health check (`GET /`, `healthCheckPath` in `render.yaml`) runs `SELECT 1` and returns 503 with `{"detail": "Database unavailable"}` when the database cannot be reached. CI runs the migrations and an authenticated task flow, including an app restart, against a real Postgres 16 server.
 
 ## Task status contract and legacy data
 
