@@ -46,6 +46,9 @@ Schema changes are versioned with Alembic (`backend/migrations/versions`):
 | :--- | :--- |
 | `0001` | Initial schema: `users` and `tasks`, exactly what the app created itself before migrations existed |
 | `0002` | Repairs legacy task rows, then enforces the status contract (see above) |
+| `0003` | Adds the `ai_usage` table for the daily AI quota |
+| `0004` | Normalises account emails (trimmed, lower-case) and indexes `lower(email)`; duplicates are renamed and deactivated, never deleted |
+| `0005` | Adds a composite index on `tasks (owner_id, status)` and drops the unused `title` and `description` indexes (the `description` one made long non-Latin descriptions fail on Postgres) |
 
 ```bash
 python -m backend.migrate          # upgrade to the latest revision (safe to repeat)
