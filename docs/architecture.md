@@ -56,7 +56,7 @@ flowchart LR
 ## Data flow
 1. **Sign in.** `Login.tsx` posts to `/auth/login` (rate limited per route and IP). The API checks the bcrypt hash and returns a JWT. The SPA stores it in `localStorage` and `api.ts` sends it as `Authorization: Bearer` on every request; a 401 clears it and sends the user back to login.
 2. **Work with tasks.** `TasksContext` loads every page of `/tasks` with `limit` and `offset` (`frontend/src/services/api.ts:105-113`); the dashboard computes status counts and the filter on the client (`Dashboard.tsx:42-47`). The API also offers a `status` filter and `/tasks/totals`, which the SPA does not use yet (issue #59). Create, update and delete go through `WritableUser` and `get_owned_task`, so demo users cannot write and other users' tasks return 404.
-3. **AI helpers.** `/tasks/{id}/ai-categorize` and `/tasks/extract` first charge the user's daily quota in `ai_usage`, then call OpenAI through `ai_client.py`. A failed call refunds the charge on the same day. Without `OPENAI_API_KEY` the endpoints report AI as unavailable.
+3. **AI helpers.** `/tasks/{id}/ai-categorize` and `/tasks/extract` validate the request, then charge the user's daily quota in `ai_usage` inside the handler, then call OpenAI through `ai_client.py` (one model constant `AI_MODEL`, one SDK retry, capped `max_tokens`). Any failure after the charge refunds it on the same day. Without `OPENAI_API_KEY` the endpoints report AI as unavailable.
 
 ## Data model
 - `users`: id, email (unique, case-insensitive since revision 0004), hashed_password, is_active, is_demo.
