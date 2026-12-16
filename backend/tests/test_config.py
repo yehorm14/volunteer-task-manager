@@ -108,3 +108,19 @@ def test_only_hmac_jwt_algorithms_are_allowed(monkeypatch, value):
 def test_hs512_is_allowed(monkeypatch):
     monkeypatch.setenv("ALGORITHM", "HS512")
     create_app()
+
+
+def test_vercel_config_sends_security_headers():
+    """Issue #70: the SPA is served with a CSP that only allows its own code and the API."""
+    import json
+    from pathlib import Path
+
+    config = json.loads((Path(__file__).resolve().parents[2] / "frontend" / "vercel.json").read_text())
+    headers = {h["key"]: h["value"] for rule in config["headers"] for h in rule["headers"]}
+    csp = {d.split()[0]: d.split()[1:] for d in headers["Content-Security-Policy"].split("; ")}
+    assert csp["script-src"] == ["'self'"]
+    assert csp["frame-ancestors"] == ["'none'"]
+    assert csp["object-src"] == ["'none'"]
+    assert "'unsafe-inline'" not in headers["Content-Security-Policy"]
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert "Referrer-Policy" in headers
