@@ -241,3 +241,56 @@ def test_unknown_email_login_still_checks_a_password_hash(client, monkeypatch):
     monkeypatch.setattr(auth, "verify_password", lambda p, h: calls.append(h) or real(p, h))
     assert _login(client).status_code == 401
     assert calls == [auth.DUMMY_PASSWORD_HASH]
+
+
+# --- #64: charge after validation, refund on every failure ---------------------------------------
+
+def _used_today(client):
+    from backend import models
+    from backend.database import get_db
+
+    db = next(client.app.dependency_overrides[get_db]())
+    try:
+        return sum(row.count for row in db.query(models.AiUsage).all())
+    finally:
+        db.close()
+
+
+def test_invalid_body_does_not_use_the_quota(client, auth_headers, fake_ai, fake_clock, monkeypatch):
+    monkeypatch.setenv("AI_DAILY_LIMIT", "1")
+    assert client.post("/tasks/extract", json={"notes": ""}, headers=auth_headers).status_code == 422
+    assert client.post("/tasks/extract", json={}, headers=auth_headers).status_code == 422
+    assert _extract(client, auth_headers).status_code == 201
+    assert _extract(client, auth_headers).status_code == 429
+
+
+def test_refusal_refunds_the_call(client, auth_headers, fake_ai, fake_clock, monkeypatch):
+    monkeypatch.setenv("AI_DAILY_LIMIT", "1")
+    fake_ai[1].beta.chat.completions.parse.return_value = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(refusal="no", parsed=None))]
+    )
+    assert _extract(client, auth_headers).status_code == 400
+    assert _used_today(client) == 0
+
+
+def test_empty_parse_refunds_the_call(client, auth_headers, fake_ai, fake_clock, monkeypatch):
+    fake_ai[1].beta.chat.completions.parse.return_value = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(refusal=None, parsed=None))]
+    )
+    assert _extract(client, auth_headers).status_code == 500
+    assert _used_today(client) == 0
+
+
+def test_unexpected_categorize_error_refunds_the_call(client, auth_headers, fake_ai, fake_clock):
+    from fastapi.testclient import TestClient
+
+    task_id = client.post("/tasks", json={"title": "t"}, headers=auth_headers).json()["id"]
+    fake_ai[0].chat.completions.create.side_effect = KeyError("boom")
+    quiet = TestClient(client.app, raise_server_exceptions=False)
+    assert quiet.post(f"/tasks/{task_id}/ai-categorize", headers=auth_headers).status_code == 500
+    assert _used_today(client) == 0
+
+
+def test_successful_calls_are_still_charged(client, auth_headers, fake_ai, fake_clock):
+    assert _extract(client, auth_headers).status_code == 201
+    assert _used_today(client) == 1

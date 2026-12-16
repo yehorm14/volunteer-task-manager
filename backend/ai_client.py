@@ -11,6 +11,15 @@ from openai import AsyncOpenAI, OpenAI
 
 AI_DISABLED_DETAIL = "AI features disabled: OPENAI_API_KEY not set"
 
+# One place for the model and the cost bounds of every call.
+AI_MODEL = "gpt-4o-mini"
+# The SDK default is 2 retries per call; one keeps a failing request short.
+AI_MAX_RETRIES = 1
+# Output caps: the categorize answer is one word plus about ten words; an extracted task is a
+# short title and description in JSON.
+CATEGORIZE_MAX_TOKENS = 60
+EXTRACT_MAX_TOKENS = 400
+
 
 def _require_key() -> str:
     key = os.getenv("OPENAI_API_KEY")
@@ -23,12 +32,12 @@ def _require_key() -> str:
 
 @lru_cache
 def _sync_client(key: str) -> OpenAI:
-    return OpenAI(api_key=key)
+    return OpenAI(api_key=key, max_retries=AI_MAX_RETRIES)
 
 
 @lru_cache
 def _async_client(key: str) -> AsyncOpenAI:
-    return AsyncOpenAI(api_key=key)
+    return AsyncOpenAI(api_key=key, max_retries=AI_MAX_RETRIES)
 
 
 def get_openai_client() -> OpenAI:
