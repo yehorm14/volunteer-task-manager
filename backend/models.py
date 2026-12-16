@@ -26,11 +26,13 @@ class Task(Base):
             "status IN (" + ", ".join(f"'{s}'" for s in TASK_STATUSES) + ")",
             name="ck_tasks_status",
         ),
+        # Migration 0005: every task query filters on the owner, lists and totals also on status.
+        Index("ix_tasks_owner_id_status", "owner_id", "status"),
     )
 
     id = Column(Integer, primary_key=True, index=True)
-    title = Column(String, index=True, nullable=False)
-    description = Column(String, index=True)
+    title = Column(String, nullable=False)
+    description = Column(String)
     status = Column(String, default=DEFAULT_STATUS, nullable=False)
     
     # The ForeignKey links this column directly to the 'id' column in the 'users' table
