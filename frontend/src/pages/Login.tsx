@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useLocation, Navigate } from 'react-router-dom'
-import type { AxiosError } from 'axios'
 import { useAuth } from '../hooks/useAuth'
-import type { ApiError } from '../types'
 import Button from '../components/ui/Button'
 import Input from '../components/ui/Input'
 import DemoButton from '../components/auth/DemoButton'
+import { describeError } from '../utils/errors'
 
 export default function Login() {
   const { login, token, isLoading } = useAuth()
@@ -31,8 +30,7 @@ export default function Login() {
       await login(email, password)
       navigate(from, { replace: true })
     } catch (err) {
-      const axiosError = err as AxiosError<ApiError>
-      setError(axiosError.response?.data?.detail ?? 'Invalid email or password')
+      setError(describeError(err))
     } finally {
       setSubmitting(false)
     }
