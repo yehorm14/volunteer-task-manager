@@ -14,7 +14,7 @@ A task manager for volunteer coordinators (FastAPI + React), with optional OpenA
 - Run locally: `uvicorn backend.main:app --reload` (needs `SECRET_KEY` in `.env`) and `cd frontend && npm run dev` (port 5173, `/api` proxied to 8000)
 - Test (full suite): `python -m pytest -q` (backend), `cd frontend && npm run typecheck && npm test && npm run build` (frontend), `cd frontend && npm run test:e2e` (Playwright, API mocked)
 - Test (one area): `python -m pytest -q backend/tests/test_tasks.py` or `cd frontend && npx vitest run src/test/<file>`
-- Lint / format: none configured yet (only `npm run typecheck`); see issue triage
+- Lint: `ruff check .` (backend, `ruff check . --fix` fixes imports) and `cd frontend && npm run lint` (ESLint). CI runs both. Formatting is not enforced.
 - Migrations: `python -m backend.migrate` and `python -m backend.migrate --check` (also run at startup unless `AUTO_MIGRATE=0`)
 
 ## Rules

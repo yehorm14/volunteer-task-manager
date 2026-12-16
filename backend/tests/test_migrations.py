@@ -11,7 +11,7 @@ import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 from fastapi.testclient import TestClient
-from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Boolean, Table, create_engine, text
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, MetaData, String, Table, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 

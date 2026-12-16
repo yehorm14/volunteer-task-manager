@@ -98,7 +98,7 @@ def test_legacy_status_is_still_listed(client, auth_headers):
 def test_null_title_legacy_row_is_repaired_listed_and_editable(client, auth_headers):
     from backend.database import get_db
 
-    task = client.post("/tasks", json={"title": "x"}, headers=auth_headers).json()
+    client.post("/tasks", json={"title": "x"}, headers=auth_headers)
     session = next(client.app.dependency_overrides[get_db]())
     session.execute(text("PRAGMA ignore_check_constraints = ON"))
     session.execute(text("DROP TABLE tasks"))
