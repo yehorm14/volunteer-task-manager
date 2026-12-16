@@ -18,8 +18,10 @@ export default function Login() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  // Signing in sets the token before navigate() runs, so this guard can render
+  // first. Send the user to the page they asked for, not always the dashboard.
   if (!isLoading && token) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to={from} replace />
   }
 
   async function handleSubmit(e: FormEvent) {
