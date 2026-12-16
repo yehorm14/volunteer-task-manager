@@ -35,7 +35,14 @@ export default function TaskDetail() {
     api
       .getTask(Number(id))
       .then(setTask)
-      .catch(() => setError('Task not found or you do not have access.'))
+      .catch((err) => {
+        const status = (err as { response?: { status?: number } })?.response?.status
+        setError(
+          status === 404
+            ? 'Task not found or you do not have access.'
+            : `The task could not be loaded. ${describeError(err)} Please try again.`
+        )
+      })
       .finally(() => setIsLoading(false))
   }, [id])
 
