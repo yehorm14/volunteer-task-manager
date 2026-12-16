@@ -120,7 +120,7 @@ describe('task workflows', () => {
     expect(await screen.findByText('No completed tasks')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'All' }))
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(3)
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3)
   })
 
   it('deletes a task', async () => {
@@ -130,6 +130,8 @@ describe('task workflows', () => {
     await screen.findByText('Call the food bank')
 
     await user.click(within(card('Call the food bank')).getByRole('button', { name: 'Delete' }))
+    expect(db.tasks.map((t) => t.title)).toContain('Call the food bank') // nothing happens before Confirm
+    await user.click(within(card('Call the food bank')).getByRole('button', { name: 'Confirm' }))
     await waitFor(() => expect(screen.queryByText('Call the food bank')).not.toBeInTheDocument())
     expect(db.tasks.map((t) => t.title)).not.toContain('Call the food bank')
     expect(screen.getByText('2 tasks total')).toBeInTheDocument()
@@ -193,6 +195,7 @@ describe('error recovery', () => {
     await screen.findByText('Walk the dogs')
 
     await user.click(within(card('Walk the dogs')).getByRole('button', { name: 'Delete' }))
+    await user.click(within(card('Walk the dogs')).getByRole('button', { name: 'Confirm' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete "Walk the dogs"')
     expect(screen.getByText('Walk the dogs')).toBeInTheDocument()
@@ -250,5 +253,38 @@ describe('error recovery', () => {
     await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2))
     expect(await screen.findByText('Created meanwhile')).toBeInTheDocument()
     expect(screen.queryByText('No tasks yet')).not.toBeInTheDocument()
+  })
+})
+
+describe('task cards (issue #72)', () => {
+  it('cancelling a delete keeps the task', async () => {
+    seed([...THREE])
+    const user = userEvent.setup()
+    renderApp('/dashboard')
+    await screen.findByText('Call the food bank')
+    await user.click(within(card('Call the food bank')).getByRole('button', { name: 'Delete' }))
+    await user.click(within(card('Call the food bank')).getByRole('button', { name: 'Cancel' }))
+    expect(within(card('Call the food bank')).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    expect(db.tasks).toHaveLength(3)
+  })
+
+  it('opens a task from its title link with the keyboard', async () => {
+    const [first] = seed([...THREE])
+    server.use(http.get('/api/tasks/:id', () => HttpResponse.json(first)))
+    const user = userEvent.setup()
+    renderApp('/dashboard')
+    const link = await screen.findByRole('link', { name: 'Call the food bank' })
+    link.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: 'Call the food bank', level: 1 })).toBeInTheDocument()
+  })
+
+  it('action buttons do not navigate', async () => {
+    seed([...THREE])
+    const user = userEvent.setup()
+    renderApp('/dashboard')
+    await screen.findByText('Call the food bank')
+    await user.click(within(card('Call the food bank')).getByRole('button', { name: 'Mark in progress' }))
+    expect(screen.getByRole('heading', { name: 'My Tasks' })).toBeInTheDocument()
   })
 })
