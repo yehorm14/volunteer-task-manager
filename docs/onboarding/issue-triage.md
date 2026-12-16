@@ -9,34 +9,34 @@ Recommendation only. Nothing was closed, edited or commented on.
 |---|---|---|---|
 | 59 | Render the first task page immediately and preserve accurate dashboard totals | keep | `frontend/src/services/api.ts:105-113` still loops over every page; the SPA does not use `/tasks/totals` yet |
 | 62 | Combine task-status counts and filters into one accessible control | keep | `Dashboard.tsx` still has separate summary cards and filter buttons; depends on #59 |
-| 64 | Charge AI quota after request validation | keep, extend | The charge in `backend/routers/ai.py` still runs before body validation. Advisor: fix together with the refund gaps (see "Suggested addition to #64" below) |
+| 64 | Charge AI quota after request validation | keep, extended | The charge in `backend/routers/ai.py` still runs before body validation. Refund criteria added as a comment on 2026-12-16 |
 | 65 | Keep late task updates from overwriting newer status changes | keep | `frontend/src/context/TasksContext.tsx:94` still applies responses in arrival order |
 
 ## Ranked backlog
-Three security items were shared privately with the owner and are ranked here without details. "Proposed" rows are new issues, not yet created.
+Three security items were shared privately with the owner and are ranked here without details. Issues #67 to #79 were created on 2026-12-16 from this list.
 
 | Rank | Title | Labels | Impact | Effort | Model | Duplicates checked |
 |---|---|---|---|---|---|---|
 | 1 | Private security item A | (private) | high | S-M | sonnet | n/a |
 | 2 | Private security item B | (private) | medium-high | S | sonnet | n/a |
-| 3 | Proposed: Fix task indexes for owner queries and long descriptions | dev-team, type:bug | high if verified | S | sonnet | yes, none |
-| 4 | Proposed: Add pip and npm to Dependabot | dev-team, type:security | medium | S | haiku | yes, none (PR #66 was a one-off refresh) |
-| 5 | Proposed: Warn when hosted without DATABASE_URL and check the database in the health check | dev-team, type:feature | medium | S | haiku | yes, none |
-| 6 | Proposed: Add a Content Security Policy to the Vercel config | dev-team, type:security | medium | S | sonnet | yes, none |
-| 7 | Proposed: Run the full backend test suite on Postgres in CI | dev-team, type:test | medium | M | sonnet | yes, none |
+| 3 | #67 Fix task indexes for owner queries and long descriptions | dev-team, type:bug | high if verified | S | sonnet | yes, none |
+| 4 | #68 Add pip and npm to Dependabot | dev-team, type:security | medium | S | haiku | yes, none (PR #66 was a one-off refresh) |
+| 5 | #69 Warn when hosted without DATABASE_URL and check the database in the health check | dev-team, type:feature | medium | S | haiku | yes, none |
+| 6 | #70 Add a Content Security Policy to the Vercel config | dev-team, type:security | medium | S | sonnet | yes, none |
+| 7 | #71 Run the full backend test suite on Postgres in CI | dev-team, type:test | medium | M | sonnet | yes, none |
 | 8 | #64 extended with the refund gaps | existing | medium | S-M | sonnet | merged, see below |
 | 9 | #65 Keep late task updates from overwriting newer status changes | existing | medium | M | sonnet | n/a |
-| 10 | Proposed: Make task cards keyboard accessible and confirm dashboard deletes | dev-team, type:bug | medium | S | sonnet | touches `TaskCard.tsx` like #65; different behaviour |
-| 11a | Proposed: Add ruff to CI | dev-team, type:tech-debt | medium | S | sonnet | yes, none |
-| 11b | Proposed: Add ESLint to CI | dev-team, type:tech-debt | medium | S-M | sonnet | yes, none |
+| 10 | #72 Make task cards keyboard accessible and confirm dashboard deletes | dev-team, type:bug | medium | S | sonnet | touches `TaskCard.tsx` like #65; different behaviour |
+| 11a | #73 Add ruff to CI | dev-team, type:tech-debt | medium | S | sonnet | yes, none |
+| 11b | #74 Add ESLint to CI | dev-team, type:tech-debt | medium | S-M | sonnet | yes, none |
 | 12 | Private security items C (bundle) | (private) | low-medium | S | sonnet | n/a |
-| 13 | Proposed: Cap OpenAI retries and tokens | dev-team, type:tech-debt | low | S | haiku | yes, none |
-| 14 | Proposed: Show readable errors on Login and TaskDetail | dev-team, type:bug | low | S | haiku | yes, none |
+| 13 | #75 Cap OpenAI retries and tokens | dev-team, type:tech-debt | low | S | haiku | yes, none |
+| 14 | #76 Show readable errors on Login and TaskDetail | dev-team, type:bug | low | S | haiku | yes, none |
 | 15 | #59 Render the first task page immediately | existing | low-medium | M | sonnet | n/a |
 | 16 | #62 One accessible status control | existing | low | M | sonnet | n/a |
-| 17 | Proposed: Add frontend tests for Register, Landing and TaskDetail | dev-team, type:test | low | S-M | sonnet | yes, none |
-| 18 | Proposed: CI timeouts, concurrency and Node pin | dev-team, type:tech-debt | low | S | haiku | yes, none |
-| 19 | Proposed: Fix documentation drift in README, DEPLOY.md and vite config | dev-team, type:docs | low | S | haiku | yes, none |
+| 17 | #77 Add frontend tests for Register, Landing and TaskDetail | dev-team, type:test | low | S-M | sonnet | yes, none |
+| 18 | #78 CI timeouts, concurrency and Node pin | dev-team, type:tech-debt | low | S | haiku | yes, none |
+| 19 | #79 Fix documentation drift in README, DEPLOY.md and vite config | dev-team, type:docs | low | S | haiku | yes, none |
 
 **Dropped or merged on the advisor's advice**
 - "Refund AI quota on model refusals and unexpected errors" is not a separate issue; it is merged into #64.
@@ -48,7 +48,7 @@ Three security items were shared privately with the owner and are ranked here wi
 ### Issue bodies
 Each proposed issue, ready to paste.
 
-#### Fix task indexes for owner queries and long descriptions
+#### Fix task indexes for owner queries and long descriptions (#67)
 **What and why**
 Every task list, totals and single-task query filters on `tasks.owner_id` (lists and totals also on `status`), but nothing indexes them. Meanwhile unused b-tree indexes exist on `title` and `description`. The `description` index covers a column that accepts 5000 characters; Postgres limits b-tree entry size and SQLite does not, so a long, poorly compressible description (for example 5000 Cyrillic characters) is likely to fail with a 500 on Postgres only. The current test uses `"a" * 5000`, which compresses and would pass.
 
@@ -64,7 +64,7 @@ Every task list, totals and single-task query filters on `tasks.owner_id` (lists
 
 **Suggested model:** sonnet
 
-#### Add pip and npm to Dependabot
+#### Add pip and npm to Dependabot (#68)
 **What and why**
 `.github/dependabot.yml` only watches GitHub Actions, so Python and npm versions are refreshed by hand.
 
@@ -77,7 +77,7 @@ Every task list, totals and single-task query filters on `tasks.owner_id` (lists
 
 **Suggested model:** haiku
 
-#### Warn when hosted without DATABASE_URL and check the database in the health check
+#### Warn when hosted without DATABASE_URL and check the database in the health check (#69)
 **What and why**
 The default `render.yaml` runs on SQLite on an ephemeral disk, which resets on every deploy, and the app says nothing about it. The health check `/` does not touch the database, so a broken database still reports healthy.
 
@@ -91,7 +91,7 @@ The default `render.yaml` runs on SQLite on an ephemeral disk, which resets on e
 
 **Suggested model:** haiku
 
-#### Add a Content Security Policy to the Vercel config
+#### Add a Content Security Policy to the Vercel config (#70)
 **What and why**
 The SPA keeps its access token in `localStorage` (ADR-003) and no Content Security Policy is set, so a CSP is the main defence if a script injection bug ever appears.
 
@@ -106,7 +106,7 @@ The SPA keeps its access token in `localStorage` (ADR-003) and no Content Securi
 
 **Suggested model:** sonnet
 
-#### Run the full backend test suite on Postgres in CI
+#### Run the full backend test suite on Postgres in CI (#71)
 **What and why**
 Production runs on Postgres but backend behaviour is tested only on SQLite; `backend/tests/conftest.py:65-72` hard-codes SQLite and the Postgres CI job runs `test_migrations.py` alone.
 
@@ -129,7 +129,7 @@ To add to #64 as extra acceptance criteria, with the owner's approval:
 
 Evidence: `backend/routers/ai.py:44-48, 88-96`; DIAGNOSIS.md Low 1; ADR-005.
 
-#### Make task cards keyboard accessible and confirm dashboard deletes
+#### Make task cards keyboard accessible and confirm dashboard deletes (#72)
 **What and why**
 Task cards open on click of a `div`, so keyboard and screen reader users cannot open a task. Deleting from the dashboard has no confirmation, unlike the task detail page.
 
@@ -144,7 +144,7 @@ Task cards open on click of a `div`, so keyboard and screen reader users cannot 
 
 **Suggested model:** sonnet
 
-#### Add ruff to CI
+#### Add ruff to CI (#73)
 **What and why**
 The backend has no linter. Start with `ruff check` only, no bulk reformatting, to catch real bugs without a large diff.
 
@@ -158,7 +158,7 @@ The backend has no linter. Start with `ruff check` only, no bulk reformatting, t
 
 **Suggested model:** sonnet
 
-#### Add ESLint to CI
+#### Add ESLint to CI (#74)
 **What and why**
 The frontend has no linter; a stale `eslint-disable` comment shows the hooks rules were expected.
 
@@ -172,7 +172,7 @@ The frontend has no linter; a stale `eslint-disable` comment shows the hooks rul
 
 **Suggested model:** sonnet
 
-#### Cap OpenAI retries and tokens
+#### Cap OpenAI retries and tokens (#75)
 **What and why**
 OpenAI clients use the SDK's default retries and calls set no `max_tokens`, so one request can take several 10 to 15 s attempts, and the model name is hard-coded twice.
 
@@ -187,7 +187,7 @@ OpenAI clients use the SDK's default retries and calls set no `max_tokens`, so o
 
 **Suggested model:** haiku
 
-#### Show readable errors on Login and TaskDetail
+#### Show readable errors on Login and TaskDetail (#76)
 **What and why**
 A 422 response on login can render the raw `detail` array, and TaskDetail shows "Task not found" for every error, including network failures.
 
@@ -201,7 +201,7 @@ A 422 response on login can render the raw `detail` array, and TaskDetail shows 
 
 **Suggested model:** haiku
 
-#### Add frontend tests for Register, Landing and TaskDetail
+#### Add frontend tests for Register, Landing and TaskDetail (#77)
 **What and why**
 Login, rate limiting, the signed-out redirect and TaskDetail delete failure are already tested. The remaining gaps are Register, Landing, TaskDetail load, edit and 404, and returning to the requested page after login.
 
@@ -217,7 +217,7 @@ Login, rate limiting, the signed-out redirect and TaskDetail delete failure are 
 
 **Suggested model:** sonnet
 
-#### CI timeouts, concurrency and Node pin
+#### CI timeouts, concurrency and Node pin (#78)
 **What and why**
 CI jobs have no timeouts or concurrency group, and Vercel's Node version is not pinned to CI's Node 22.
 
@@ -231,7 +231,7 @@ CI jobs have no timeouts or concurrency group, and Vercel's Node version is not 
 
 **Suggested model:** haiku
 
-#### Fix documentation drift in README, DEPLOY.md and vite config
+#### Fix documentation drift in README, DEPLOY.md and vite config (#79)
 **What and why**
 The README says there are 124 backend tests (there are 159), the DEPLOY.md revision table lists only 0001 and 0002, and a comment in `vite.config.ts` still refers to Vite 5.
 
