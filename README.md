@@ -7,6 +7,8 @@
 
 A task manager for volunteer coordinators, with optional GPT-4o-mini helpers for categorising tasks and turning notes into tasks.
 
+**Live demo: [volunteer-task-manager.vercel.app](https://volunteer-task-manager.vercel.app)**. Choose **Try the sample workspace** to look around without an account (read-only; the free API can take about a minute to wake up).
+
 ![Dashboard showing five tasks grouped by status](docs/images/dashboard.png)
 
 ## Why it is useful
@@ -98,7 +100,7 @@ Both endpoints use the signed-in account from the bearer token.
 
 ### Sample workspace (read-only, optional)
 
-A deployment can offer a "Try the sample workspace" button: visitors see the three made-up sample tasks in all three statuses without an account, real notes or AI credentials, and cannot change anything. It is off unless you set `DEMO_USER_EMAIL` and `DEMO_PUBLIC=1` on the API and build the frontend with `VITE_DEMO_ENABLED=true`; see [Public sample workspace](docs/DEPLOY.md#public-sample-workspace). No public demo URL is published yet.
+A deployment can offer a "Try the sample workspace" button: visitors see the three made-up sample tasks in all three statuses without an account, real notes or AI credentials, and cannot change anything. It is off unless you set `DEMO_USER_EMAIL` and `DEMO_PUBLIC=1` on the API and build the frontend with `VITE_DEMO_ENABLED=true`; see [Public sample workspace](docs/DEPLOY.md#public-sample-workspace). The public demo runs at **[volunteer-task-manager.vercel.app](https://volunteer-task-manager.vercel.app)** (frontend on Vercel, API on the Render free plan). The API sleeps when idle, so the first visit after a quiet spell can take about a minute.
 
 ### Demo account (optional)
 
