@@ -1,3 +1,4 @@
+import logging
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -7,6 +8,11 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 Base = declarative_base()
+
+logger = logging.getLogger(__name__)
+
+# Environment variables that hosting platforms set on their instances.
+_HOST_MARKERS = ("RENDER", "DYNO", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT")
 
 # Default: a SQLite file next to this module, independent of the working directory.
 _DEFAULT_DB_PATH = Path(__file__).resolve().parent / "volunteer.db"
@@ -28,6 +34,26 @@ def normalize_database_url(url: str) -> str:
 def get_database_url() -> str:
     """Read DATABASE_URL at call time so importing this module has no side effects."""
     return normalize_database_url(os.getenv("DATABASE_URL") or f"sqlite:///{_DEFAULT_DB_PATH}")
+
+
+def warn_if_ephemeral_database() -> bool:
+    """Log a warning when a hosted instance falls back to the local SQLite file.
+
+    Hosts such as Render's free tier give the app an ephemeral disk, so that file is
+    wiped on every redeploy or restart. Returns True when the warning was logged.
+    """
+    if os.getenv("DATABASE_URL"):
+        return False
+    host = next((name for name in _HOST_MARKERS if os.getenv(name)), None)
+    if host is None:
+        return False
+    logger.warning(
+        "DATABASE_URL is not set, so this hosted instance (%s is set) is using a local SQLite file. "
+        "Hosted disks are usually ephemeral: every account and task will be lost on redeploy. "
+        "Set DATABASE_URL to a Postgres database to keep data (see docs/DEPLOY.md).",
+        host,
+    )
+    return True
 
 
 @lru_cache

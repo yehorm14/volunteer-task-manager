@@ -18,3 +18,12 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Tailwind 4 is a rewrite (new config and PostCSS setup), not a drop-in bump.
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint 8 declares a peer of typescript <6.1, so a TypeScript
+      # major bump cannot resolve and fails the whole npm update job. Lift this
+      # once typescript-eslint supports the new major.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
