@@ -40,3 +40,6 @@ Thumbs.db
 .env.local
 !.env.example
 !frontend/.env.example
+
+# dev-team onboarding: private security notes
+docs/onboarding/SECURITY-PRIVATE.md
