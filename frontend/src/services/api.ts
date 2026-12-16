@@ -2,6 +2,8 @@ import axios, { type AxiosError } from 'axios'
 import type {
   Task,
   TaskCreate,
+  TaskStatus,
+  TaskTotals,
   TaskUpdate,
   User,
   UserCreate,
@@ -100,18 +102,30 @@ export async function loginDemo(): Promise<TokenResponse> {
 
 // ── Tasks ────────────────────────────────────────────────────
 
-// The API pages GET /tasks (default 100, max 500); fetch every page so the UI still shows all tasks.
+// The API pages GET /tasks (default 100, max 500). The dashboard shows the first page at once and
+// loads further pages only when the user asks; totals come from GET /tasks/totals.
 export const TASK_PAGE_SIZE = 100
 
-export async function getTasks(): Promise<Task[]> {
-  const all: Task[] = []
-  for (;;) {
-    const res = await api.get<Task[]>('/tasks', {
-      params: { limit: TASK_PAGE_SIZE, offset: all.length },
-    })
-    all.push(...res.data)
-    if (res.data.length < TASK_PAGE_SIZE) return all
+export interface TaskPage {
+  tasks: Task[]
+  hasMore: boolean
+}
+
+/** One page of the user's tasks, optionally only one status. Asks for one extra row to know if more exist. */
+export async function getTaskPage({ offset = 0, status }: { offset?: number; status?: TaskStatus } = {}): Promise<TaskPage> {
+  const res = await api.get<Task[]>('/tasks', {
+    params: { limit: TASK_PAGE_SIZE + 1, offset, ...(status ? { status } : {}) },
+  })
+  return { tasks: res.data.slice(0, TASK_PAGE_SIZE), hasMore: res.data.length > TASK_PAGE_SIZE }
+}
+
+export async function getTaskTotals(): Promise<TaskTotals> {
+  const res = await api.get<TaskTotals>('/tasks/totals')
+  // A malformed answer must not break the dashboard; callers fall back to counting loaded tasks.
+  if (typeof res.data?.total !== 'number' || typeof res.data.by_status !== 'object' || res.data.by_status === null) {
+    throw new Error('Unexpected task totals response')
   }
+  return res.data
 }
 
 export async function getTask(id: number): Promise<Task> {
