@@ -2,11 +2,15 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from . import auth
-from .database import init_db
+from .database import get_db, init_db, warn_if_ephemeral_database
 from .routers import ai, tasks
 from .routers import auth as auth_router
 from .seed_demo import seed_demo_from_env
@@ -26,6 +30,7 @@ def parse_origins(raw: str | None) -> list[str]:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    warn_if_ephemeral_database()
     init_db()
     seed_demo_from_env()
     yield
@@ -54,7 +59,12 @@ def create_app(load_env: bool = False) -> FastAPI:
     application.include_router(ai.router)
 
     @application.get("/")
-    def read_root():
+    def read_root(db: Session = Depends(get_db)):
+        # Also the host's health check (render.yaml), so a broken database must not report healthy.
+        try:
+            db.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            return JSONResponse(status_code=503, content={"detail": "Database unavailable"})
         return {"message": "Welcome to the Volunteer Task Manager API!"}
 
     return application
