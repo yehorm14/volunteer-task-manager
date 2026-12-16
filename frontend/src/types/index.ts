@@ -12,6 +12,12 @@ export interface Task {
   owner_id: number
 }
 
+/** GET /tasks/totals: counts across all of the user's tasks, not just the loaded page. */
+export interface TaskTotals {
+  total: number
+  by_status: Record<string, number>
+}
+
 export interface TaskCreate {
   title: string
   description?: string | null

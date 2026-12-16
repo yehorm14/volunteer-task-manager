@@ -1,12 +1,22 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from '../services/api'
-import type { Task, TaskCreate, TaskUpdate } from '../types'
+import type { Task, TaskCreate, TaskStatus, TaskTotals, TaskUpdate } from '../types'
 
 interface TasksContextValue {
   tasks: Task[]
   isLoading: boolean
   error: string | null
+  /** Whether the server has more tasks (for the current filter) than are loaded. */
+  hasMore: boolean
+  isLoadingMore: boolean
+  loadMoreError: string | null
+  loadMore: () => Promise<void>
+  /** Counts across all of the user's tasks; null until loaded or if the request failed. */
+  totals: TaskTotals | null
+  /** Status the loaded list is limited to on the server, or null for every task. */
+  statusFilter: TaskStatus | null
+  setStatusFilter: (status: TaskStatus | null) => void
   fetchTasks: () => Promise<void>
   addTask: (data: TaskCreate) => Promise<Task>
   /** Add or replace a task that was already saved on the server (e.g. by AI extraction). */
@@ -21,6 +31,11 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasksState] = useState<Task[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [hasMore, setHasMore] = useState(false)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null)
+  const [totals, setTotals] = useState<TaskTotals | null>(null)
+  const [statusFilter, setStatusFilterState] = useState<TaskStatus | null>(null)
 
   // The ref is the source of truth for the current list so that rollbacks and
   // overlapping requests never work from a stale render closure.
@@ -36,6 +51,29 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   // that a newer edit has changed.
   const fieldOwner = useRef(new Map<string, number>())
   const editSeq = useRef(0)
+  const statusFilterRef = useRef<TaskStatus | null>(null)
+  // Paging: how many rows of the server's list (for the current filter) are loaded, and which tasks
+  // came from those pages, so a delete or a status change that leaves the filter keeps the offset right.
+  const serverOffset = useRef(0)
+  const pagedIds = useRef(new Set<number>())
+  const loadingMore = useRef(false)
+  const latestTotals = useRef(0)
+
+  async function refreshTotals() {
+    const requestId = ++latestTotals.current
+    try {
+      const data = await api.getTaskTotals()
+      if (requestId === latestTotals.current) setTotals(data)
+    } catch {
+      // The dashboard falls back to counting the loaded tasks.
+      if (requestId === latestTotals.current) setTotals(null)
+    }
+  }
+
+  /** A task this client loaded from a page no longer sits in that place on the server. */
+  function leavePage(id: number) {
+    if (pagedIds.current.delete(id)) serverOffset.current = Math.max(0, serverOffset.current - 1)
+  }
 
   function confirm(task: Task) {
     confirmed.current.set(task.id, task)
@@ -50,17 +88,23 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     const requestId = ++latestFetch.current
     setIsLoading(true)
     setError(null)
+    setLoadMoreError(null)
+    void refreshTotals()
     const maxAttempts = 3
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const mutationsAtStart = mutations.current
       try {
-        const data = await api.getTasks()
+        const page = await api.getTaskPage({ status: statusFilterRef.current ?? undefined })
+        const data = page.tasks
         // A newer fetch has started: this response is stale, drop it.
         if (requestId !== latestFetch.current) return
         // The list was read before a create/edit/delete finished, so it may
         // not include that change: read it again instead of showing old data.
         if (mutations.current !== mutationsAtStart && attempt < maxAttempts) continue
         confirmed.current = new Map(data.map((t) => [t.id, t]))
+        pagedIds.current = new Set(data.map((t) => t.id))
+        serverOffset.current = data.length
+        setHasMore(page.hasMore)
         commit(() => data)
         break
       } catch {
@@ -70,6 +114,43 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       }
     }
     setIsLoading(false)
+  }
+
+  async function loadMore() {
+    if (loadingMore.current) return
+    loadingMore.current = true
+    const requestId = latestFetch.current
+    setIsLoadingMore(true)
+    setLoadMoreError(null)
+    try {
+      const page = await api.getTaskPage({ offset: serverOffset.current, status: statusFilterRef.current ?? undefined })
+      // The list was reloaded (e.g. the filter changed) while this page was on its way.
+      if (requestId !== latestFetch.current) return
+      for (const t of page.tasks) {
+        pagedIds.current.add(t.id)
+        if (!confirmed.current.has(t.id)) confirm(t)
+      }
+      serverOffset.current += page.tasks.length
+      setHasMore(page.hasMore)
+      // Already visible tasks (e.g. one created here since) keep their current state.
+      commit((prev) => {
+        const seen = new Set(prev.map((t) => t.id))
+        return [...prev, ...page.tasks.filter((t) => !seen.has(t.id))]
+      })
+    } catch {
+      // Keep everything already shown; the user can try again.
+      if (requestId === latestFetch.current) setLoadMoreError('More tasks could not be loaded.')
+    } finally {
+      loadingMore.current = false
+      setIsLoadingMore(false)
+    }
+  }
+
+  function setStatusFilter(status: TaskStatus | null) {
+    if (status === statusFilterRef.current) return
+    statusFilterRef.current = status
+    setStatusFilterState(status)
+    void fetchTasks()
   }
 
   useEffect(() => {
@@ -83,6 +164,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       const task = await api.createTask(data)
       confirm(task)
       commit((prev) => [task, ...prev])
+      void refreshTotals()
       return task
     } finally {
       mutations.current++
@@ -93,6 +175,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     // A fetch that started before this task was saved may not include it: make it re-read.
     mutations.current += 2
     confirm(task)
+    void refreshTotals()
     commit((prev) =>
       prev.some((t) => t.id === task.id)
         ? prev.map((t) => (t.id === task.id ? task : t))
@@ -117,6 +200,11 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     try {
       const updated = await request
       confirm(updated)
+      if ('status' in data) {
+        const filter = statusFilterRef.current
+        if (filter && updated.status !== filter) leavePage(id)
+        void refreshTotals()
+      }
       // Fields that a newer, still pending edit changed keep their newer value; that edit's own
       // response (sent after this one) brings the final state.
       commit((prev) =>
@@ -166,6 +254,9 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     commit((prev) => prev.filter((t) => t.id !== id))
     try {
       await api.deleteTask(id)
+      leavePage(id)
+      confirmed.current.delete(id)
+      void refreshTotals()
     } catch (err) {
       // Put the task back (unless a refetch already did)
       if (before) {
@@ -181,7 +272,23 @@ export function TasksProvider({ children }: { children: ReactNode }) {
 
   return (
     <TasksContext.Provider
-      value={{ tasks, isLoading, error, fetchTasks, addTask, insertTask, editTask, removeTask }}
+      value={{
+        tasks,
+        isLoading,
+        error,
+        hasMore,
+        isLoadingMore,
+        loadMoreError,
+        loadMore,
+        totals,
+        statusFilter,
+        setStatusFilter,
+        fetchTasks,
+        addTask,
+        insertTask,
+        editTask,
+        removeTask,
+      }}
     >
       {children}
     </TasksContext.Provider>
