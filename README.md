@@ -24,7 +24,7 @@ A task manager for volunteer coordinators, with optional GPT-4o-mini helpers for
 - AI categorise: one-word category and short explanation for a task.
 - AI extract: saves a task parsed from free-text notes using structured output.
 - AI is optional: the AI features are off without `OPENAI_API_KEY`; those two endpoints return 503 and the UI shows a notice. Everything else works.
-- Abuse limits: `/auth/login` and `/auth/register` allow 5 requests per minute per IP (429 after that), and each user gets 20 AI calls per UTC day across both AI endpoints (429 after that, counted in the database). Both are configurable; see `AUTH_RATE_LIMIT`, `AI_DAILY_LIMIT` and `TRUST_PROXY_HEADERS` in [docs/DEPLOY.md](docs/DEPLOY.md).
+- Abuse limits: `/auth/login`, `/auth/register` and `/auth/demo` allow 5 requests per minute per IP (429 after that), and one IP can create at most 20 accounts per 24 hours. Each user gets 20 AI calls per UTC day across both AI endpoints, and the whole site at most 300 (429 after that, counted in the database). All are configurable; see `AUTH_RATE_LIMIT`, `REGISTER_DAILY_LIMIT`, `AI_DAILY_LIMIT`, `AI_GLOBAL_DAILY_LIMIT` and `TRUST_PROXY_HEADERS` in [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## How it works
 

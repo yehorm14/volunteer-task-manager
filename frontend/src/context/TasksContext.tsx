@@ -57,6 +57,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const serverOffset = useRef(0)
   const pagedIds = useRef(new Set<number>())
   const loadingMore = useRef(false)
+  // Counts leavePage calls, so a page requested before a delete landed can be asked for again.
+  const pageShifts = useRef(0)
   const latestTotals = useRef(0)
 
   async function refreshTotals() {
@@ -72,7 +74,10 @@ export function TasksProvider({ children }: { children: ReactNode }) {
 
   /** A task this client loaded from a page no longer sits in that place on the server. */
   function leavePage(id: number) {
-    if (pagedIds.current.delete(id)) serverOffset.current = Math.max(0, serverOffset.current - 1)
+    if (pagedIds.current.delete(id)) {
+      serverOffset.current = Math.max(0, serverOffset.current - 1)
+      pageShifts.current++
+    }
   }
 
   function confirm(task: Task) {
@@ -123,7 +128,14 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     setIsLoadingMore(true)
     setLoadMoreError(null)
     try {
-      const page = await api.getTaskPage({ offset: serverOffset.current, status: statusFilterRef.current ?? undefined })
+      let page: api.TaskPage
+      // If a delete or a status change leaving the filter landed while the page was on its way, the
+      // server's list moved up and the answer may have skipped a task: ask again from the new offset.
+      for (let attempt = 0; ; attempt++) {
+        const shiftsAtStart = pageShifts.current
+        page = await api.getTaskPage({ offset: serverOffset.current, status: statusFilterRef.current ?? undefined })
+        if (pageShifts.current === shiftsAtStart || attempt >= 2) break
+      }
       // The list was reloaded (e.g. the filter changed) while this page was on its way.
       if (requestId !== latestFetch.current) return
       for (const t of page.tasks) {

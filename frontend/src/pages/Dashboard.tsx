@@ -60,7 +60,8 @@ export default function Dashboard() {
     completed: totals?.by_status.completed ?? tasks.filter((t) => t.status === 'completed').length,
   }
   const totalCount = totals?.total ?? tasks.length
-  const hasAnyTasks = totalCount > 0 || tasks.length > 0
+  // With a filter chosen, keep the tabs visible even if it matches nothing, so the user can go back to All.
+  const hasAnyTasks = totalCount > 0 || tasks.length > 0 || statusFilter !== null
 
   // The server already limits the list to the chosen status; this also hides a task whose status
   // was just changed away from it.

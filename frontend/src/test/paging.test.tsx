@@ -137,4 +137,91 @@ describe('dashboard paging', () => {
     expect(await screen.findByText('120 tasks total')).toBeInTheDocument()
     expect(statValue('In Progress')).toBe('0')
   })
+
+  it('after deleting a loaded task, Load more asks from the shifted offset and misses nothing', async () => {
+    seedMany(150, () => 'pending')
+    const user = userEvent.setup()
+    renderApp('/dashboard')
+    expect(await screen.findByText('Task 100')).toBeInTheDocument()
+
+    const card = screen.getByRole('heading', { name: 'Task 5' }).closest('div.group') as HTMLElement
+    await user.click(within(card).getByRole('button', { name: 'Delete' }))
+    await user.click(within(card).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(screen.queryByText('Task 5')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'Load more tasks' }))
+    expect(await screen.findByText('Task 150')).toBeInTheDocument()
+    expect(listRequests[listRequests.length - 1].searchParams.get('offset')).toBe('99')
+    const titles = screen.getAllByText(/^Task \d+$/).map((el) => el.textContent)
+    expect(titles).toHaveLength(149)
+    expect(new Set(titles).size).toBe(149)
+    expect(titles).toContain('Task 101')
+  })
+
+  it('in a filtered view, moving a task out of the filter shifts the offset for Load more', async () => {
+    seedMany(150, () => 'pending')
+    const user = userEvent.setup()
+    renderApp('/dashboard')
+    expect(await screen.findByText('Task 1')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pending' }))
+    await waitFor(() => expect(listRequests[listRequests.length - 1]?.searchParams.get('status')).toBe('pending'))
+    expect(await screen.findByText('Task 100')).toBeInTheDocument()
+
+    const card = screen.getByRole('heading', { name: 'Task 3' }).closest('div.group') as HTMLElement
+    await user.click(within(card).getByRole('button', { name: 'Mark in progress' }))
+    await waitFor(() => expect(db.tasks[2].status).toBe('in_progress'))
+
+    await user.click(screen.getByRole('button', { name: 'Load more tasks' }))
+    expect(await screen.findByText('Task 150')).toBeInTheDocument()
+    expect(listRequests[listRequests.length - 1].searchParams.get('offset')).toBe('99')
+    expect(screen.getByText('Task 101')).toBeInTheDocument()
+  })
+
+  it('asks for the next page again if a delete lands while it is loading', async () => {
+    seedMany(150, () => 'pending')
+    let releaseFirstPage2: (() => void) | null = null
+    let page2Calls = 0
+    server.use(
+      http.get('/api/tasks', async ({ request }) => {
+        const url = new URL(request.url)
+        const offset = Number(url.searchParams.get('offset') ?? 0)
+        const limit = Number(url.searchParams.get('limit') ?? 100)
+        if (offset > 0 && page2Calls++ === 0) {
+          // Hold the first next-page request until after the delete, then answer at the old offset.
+          await new Promise<void>((resolve) => (releaseFirstPage2 = resolve))
+          return HttpResponse.json(db.tasks.slice(offset, offset + limit))
+        }
+        return HttpResponse.json(db.tasks.slice(offset, offset + limit))
+      })
+    )
+    const user = userEvent.setup()
+    renderApp('/dashboard')
+    expect(await screen.findByText('Task 100')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Load more tasks' }))
+    await waitFor(() => expect(releaseFirstPage2).not.toBeNull())
+    const card = screen.getByRole('heading', { name: 'Task 5' }).closest('div.group') as HTMLElement
+    await user.click(within(card).getByRole('button', { name: 'Delete' }))
+    await user.click(within(card).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(db.tasks).toHaveLength(149))
+    releaseFirstPage2!()
+
+    expect(await screen.findByText('Task 150')).toBeInTheDocument()
+    expect(page2Calls).toBe(2)
+    expect(screen.getByText('Task 101')).toBeInTheDocument()
+    expect(screen.getAllByText(/^Task \d+$/)).toHaveLength(149)
+  })
+
+  it('keeps the filter tabs when totals fail and the chosen filter matches nothing', async () => {
+    seedMany(3, () => 'pending')
+    server.use(http.get('/api/tasks/totals', () => HttpResponse.json({ detail: 'busy' }, { status: 500 })))
+    const user = userEvent.setup()
+    renderApp('/dashboard')
+    expect(await screen.findByText('Task 1')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Completed' }))
+    expect(await screen.findByText('No completed tasks')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'All' }))
+    expect(await screen.findByText('Task 1')).toBeInTheDocument()
+  })
 })
