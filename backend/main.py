@@ -16,7 +16,11 @@ DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:
 def parse_origins(raw: str | None) -> list[str]:
     """Split a comma-separated CORS_ORIGINS value; browsers send origins without a trailing slash."""
     value = raw or DEFAULT_ORIGINS
-    return [o.strip().rstrip("/") for o in value.split(",") if o.strip()]
+    origins = [o.strip().rstrip("/") for o in value.split(",") if o.strip()]
+    if "*" in origins:
+        # The middleware allows credentials, so a wildcard would let any site call the API as the user.
+        raise RuntimeError("CORS_ORIGINS must list exact origins; '*' is not allowed.")
+    return origins
 
 
 @asynccontextmanager
@@ -34,6 +38,7 @@ def create_app(load_env: bool = False) -> FastAPI:
         load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
     auth.get_secret_key()  # fail fast with a clear error if SECRET_KEY is missing
+    auth._algorithm()  # and if ALGORITHM is not an allowed HMAC algorithm
 
     application = FastAPI(title="Volunteer Task Manager API", lifespan=lifespan)
     application.add_middleware(

@@ -191,3 +191,53 @@ def test_invalid_quota_value_fails_clearly(client, auth_headers, fake_ai, monkey
     monkeypatch.setenv("AI_DAILY_LIMIT", "0")
     with pytest.raises(RuntimeError, match="AI_DAILY_LIMIT"):
         _extract(client, auth_headers)
+
+
+# --- Site-wide AI cap and account limits --------------------------------------------------------
+
+def test_site_wide_ai_cap_stops_every_user(client, auth_headers, other_headers, fake_ai, fake_clock, monkeypatch):
+    monkeypatch.setenv("AI_GLOBAL_DAILY_LIMIT", "2")
+    assert _extract(client, auth_headers).status_code == 201
+    assert _extract(client, other_headers).status_code == 201
+    r = _extract(client, other_headers)
+    assert r.status_code == 429
+    assert "whole site" in r.json()["detail"]
+    assert _extract(client, auth_headers).status_code == 429
+    assert fake_ai[1].beta.chat.completions.parse.await_count == 2
+    fake_clock.advance(12 * 3600 + 60)  # past midnight UTC
+    assert _extract(client, auth_headers).status_code == 201
+
+
+def test_invalid_site_wide_cap_fails_clearly(client, auth_headers, fake_ai, monkeypatch):
+    monkeypatch.setenv("AI_GLOBAL_DAILY_LIMIT", "-1")
+    with pytest.raises(RuntimeError, match="AI_GLOBAL_DAILY_LIMIT"):
+        _extract(client, auth_headers)
+
+
+def test_registrations_per_ip_are_capped_per_day(client, fake_clock, monkeypatch):
+    monkeypatch.setenv("REGISTER_DAILY_LIMIT", "3")
+    codes = []
+    for i in range(4):
+        codes.append(client.post("/auth/register", json={"email": f"d{i}@example.com", "password": "pw123456"}).status_code)
+        fake_clock.advance(61)  # stay under the per-minute limit
+    assert codes == [201, 201, 201, 429]
+    fake_clock.advance(24 * 3600)
+    assert client.post("/auth/register", json={"email": "late@example.com", "password": "pw123456"}).status_code == 201
+
+
+def test_daily_registration_bucket_survives_pruning(client, fake_clock, monkeypatch):
+    monkeypatch.setenv("REGISTER_DAILY_LIMIT", "1")
+    assert client.post("/auth/register", json={"email": "p1@example.com", "password": "pw123456"}).status_code == 201
+    fake_clock.advance(3600)  # well past the per-minute window, which prunes stale keys
+    _login(client)
+    assert client.post("/auth/register", json={"email": "p2@example.com", "password": "pw123456"}).status_code == 429
+
+
+def test_unknown_email_login_still_checks_a_password_hash(client, monkeypatch):
+    from backend import auth
+
+    calls = []
+    real = auth.verify_password
+    monkeypatch.setattr(auth, "verify_password", lambda p, h: calls.append(h) or real(p, h))
+    assert _login(client).status_code == 401
+    assert calls == [auth.DUMMY_PASSWORD_HASH]

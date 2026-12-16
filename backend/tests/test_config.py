@@ -91,3 +91,20 @@ def test_placeholder_or_short_secret_key_is_refused(monkeypatch, key):
 def test_16_character_secret_key_is_accepted(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "x" * 16)
     create_app()
+
+
+def test_wildcard_cors_origin_is_refused():
+    with pytest.raises(RuntimeError, match="CORS_ORIGINS"):
+        parse_origins("https://a.example, *")
+
+
+@pytest.mark.parametrize("value", ["none", "RS256", "HS1"])
+def test_only_hmac_jwt_algorithms_are_allowed(monkeypatch, value):
+    monkeypatch.setenv("ALGORITHM", value)
+    with pytest.raises(RuntimeError, match="ALGORITHM"):
+        create_app()
+
+
+def test_hs512_is_allowed(monkeypatch):
+    monkeypatch.setenv("ALGORITHM", "HS512")
+    create_app()
