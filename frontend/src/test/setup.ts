@@ -10,7 +10,7 @@ if (!HTMLDialogElement.prototype.showModal) {
 }
 
 // Anything the test has not mocked must fail loudly: no live provider, no real network.
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
   resetDb()
   localStorage.clear()
