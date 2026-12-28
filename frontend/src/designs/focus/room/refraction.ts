@@ -14,6 +14,8 @@ export function canRefract(): boolean {
 
 export function displacementMap(width: number, height: number, radius: number): string | null {
   const canvas = document.createElement('canvas')
+  // A pane that is hidden measures zero, and there is nothing to draw.
+  if (Math.min(width, height) * SCALE < 1) return null
   canvas.width = Math.round(width * SCALE)
   canvas.height = Math.round(height * SCALE)
   const context = canvas.getContext('2d')
