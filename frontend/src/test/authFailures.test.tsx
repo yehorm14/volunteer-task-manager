@@ -1,8 +1,8 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
-import { HttpResponse, http, seed, server } from './server'
-import { renderApp } from './renderApp'
+import { HttpResponse, db, http, seed, server } from './server'
+import { deleteTask, renderApp } from './renderApp'
 import { navigation } from '../services/api'
 
 let toLogin: MockInstance
@@ -33,31 +33,22 @@ describe('401 handling', () => {
   })
 })
 
-describe('task detail deletion failure', () => {
-  it('keeps the task and shows a retryable error', async () => {
-    const [task] = seed([{ title: 'Call the shelter' }])
-    let attempts = 0
-    server.use(
-      http.get('/api/tasks/:id', () => HttpResponse.json(task)),
-      http.delete('/api/tasks/:id', () => {
-        attempts++
-        return attempts === 1
-          ? HttpResponse.json({ detail: 'Database is busy' }, { status: 500 })
-          : new HttpResponse(null, { status: 204 })
-      })
-    )
+describe('deleting an open task', () => {
+  it('puts the task back in the list when the server refuses', async () => {
+    seed([{ title: 'Call the shelter' }])
+    server.use(http.delete('/api/tasks/:id', () => HttpResponse.json({ detail: 'Database is busy' }, { status: 500 }), { once: true }))
     const user = userEvent.setup()
-    renderApp(`/tasks/${task.id}`)
+    renderApp('/tasks/1')
 
-    await user.click(await screen.findByRole('button', { name: 'Delete' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    const edit = await screen.findByRole('dialog', { name: 'Edit task' })
+    await user.click(await within(edit).findByRole('button', { name: 'Delete' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Delete this task?' })).getByRole('button', { name: 'Delete' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The task was not deleted. Database is busy')
-    expect(screen.getByRole('heading', { name: 'Call the shelter' })).toBeInTheDocument()
+    expect(await screen.findByText(/Could not delete "Call the shelter"\. It is back in your list\. Database is busy/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    // Confirmation controls remain, so retry works.
-    await user.click(screen.getByRole('button', { name: 'Confirm' }))
-    await vi.waitFor(() => expect(attempts).toBe(2))
+    await deleteTask(user, 'Call the shelter')
+    await vi.waitFor(() => expect(db.tasks).toHaveLength(0))
   })
 })
 

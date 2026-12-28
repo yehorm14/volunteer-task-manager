@@ -43,7 +43,3 @@ Thumbs.db
 
 # dev-team onboarding: private security notes
 docs/onboarding/SECURITY-PRIVATE.md
-
-# Design previews
-/frontend/dist-designs/
-.taste-skill/

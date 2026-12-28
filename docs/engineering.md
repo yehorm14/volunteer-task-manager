@@ -29,7 +29,7 @@ Conventions found in the repo (there is no formatter or linter yet, so follow th
 - **Status contract:** statuses are defined only in `backend/task_status.py`. The frontend copy in `frontend/src/types/index.ts` is checked by `backend/tests/test_status_contract.py`.
 - **Schema changes:** add a new Alembic revision in `backend/migrations/versions/` named `NNNN_short_name.py`. Never edit an existing revision. Run `python -m backend.migrate --check` and `backend/tests/test_migrations.py`.
 - **Config:** read from environment variables with validated defaults; document each new variable in `docs/DEPLOY.md` and the example env files.
-- **TypeScript and React:** strict TypeScript, function components, two-space indent, single quotes, no semicolons. Pages in `src/pages/`, shared UI in `src/components/ui/`, API calls only through `src/services/api.ts`, shared state through `src/context/` plus the hooks in `src/hooks/`. Styling with Tailwind utility classes.
+- **TypeScript and React:** strict TypeScript, function components, two-space indent, single quotes, no semicolons. Pages in `src/pages/`, shared UI in `src/components/ui/`, API calls only through `src/services/api.ts`, shared state through `src/context/` plus the hooks in `src/hooks/`. Styling in `src/index.css` with its colour variables, following [design.md](design.md).
 - **Accessibility:** interactive elements are real buttons or links, dialogs trap focus, and new flows get an axe check in e2e.
 - **Commits:** short imperative subject lines; PRs squash-merge into `main`.
 
