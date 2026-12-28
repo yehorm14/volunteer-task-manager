@@ -1,6 +1,6 @@
 target-version = "py313"
 line-length = 120
-extend-exclude = ["frontend", "backend/migrations/versions"]
+extend-exclude = [".github/devteam", "frontend", "backend/migrations/versions"]
 
 [lint]
 # pyflakes, pycodestyle errors, isort. Conservative on purpose; widen once this stays green.
