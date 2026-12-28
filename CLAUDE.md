@@ -6,6 +6,7 @@ A task manager for volunteer coordinators (FastAPI + React), with optional OpenA
 - `PROGRESS.md`: where things stand and what is next. Read before doing anything.
 - `docs/architecture.md`: modules, data flow, where things live.
 - `docs/engineering.md`: branch rules, testing, definition of done, security.
+- `docs/design.md`: how the app looks and behaves. Read before changing any screen.
 - `docs/decisions/`: architecture decision records (ADRs). Do not contradict an accepted ADR without a new one.
 - `docs/DEPLOY.md`: environment variables, deployment, migrations runbook.
 

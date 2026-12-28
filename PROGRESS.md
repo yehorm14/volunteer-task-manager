@@ -1,12 +1,19 @@
 # Progress
 
 ## Current state
-- **As of:** 2026-12-16
+- **As of:** 2026-12-28
 - **Branch status:** `main` = last owner-approved release; `dev` = integration (created by `/dev-team:start-lead` if missing).
 - **Health:** all green (159 backend, 29 unit, 2 e2e tests); main gaps are linting, dependency automation and Postgres test coverage (see `docs/onboarding/DIAGNOSIS.md`)
 - **Next up:** private security items A and B, then the task index fix and Dependabot (ranked list in `docs/onboarding/issue-triage.md`)
 
 ## Session log (newest first)
+
+### 2026-12-28: New front end
+- **Done:** every screen rebuilt as a conventional to-do app with a list, a board, search and Undo. The design is written down in `docs/design.md`.
+- **In progress:** pull request #126 into `dev`, waiting for the owner's review.
+- **Blocked:** none.
+- **Decisions:** [ADR-006](docs/decisions/ADR-006-plain-css-and-dnd-kit.md) (proposed).
+- **Next session:** due dates, if the owner wants them (needs a database migration).
 
 ### 2026-12-16: Onboarding
 - **Done:** documentation created (`CLAUDE.md`, `docs/architecture.md`, `docs/engineering.md`, ADRs); baseline run; diagnosis written; 4 open issues triaged (all keep, #64 to be extended); 13 new issues proposed and ranked by the senior advisor.

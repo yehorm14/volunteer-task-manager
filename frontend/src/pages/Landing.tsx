@@ -1,91 +1,64 @@
+import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import Button from '../components/ui/Button'
-import DemoButton from '../components/auth/DemoButton'
+import type { TaskStatus } from '../types'
+import { SAMPLE_TASKS } from '../utils/sampleTasks'
+import { AddTask } from '../components/tasks/AddTask'
+import { ListView } from '../components/tasks/ListView'
+import { SampleButton } from '../components/auth/SampleButton'
+import { countByStatus, type ListedTask } from '../utils/status'
 
-const features = [
-  {
-    title: 'Task Management',
-    description: 'Create, update, and track volunteer tasks with a clean and fast interface.',
-  },
-  {
-    title: 'AI Categorization',
-    description: 'Let AI automatically categorize and organize your tasks by type and urgency.',
-  },
-  {
-    title: 'Notes to Tasks',
-    description: 'Paste messy notes and AI extracts structured, actionable tasks instantly.',
-  },
-]
-
-export default function Landing() {
+/** The front page: what it is, and the real list to try with example tasks. */
+export function Landing() {
   const { token, isLoading } = useAuth()
+  const [tasks, setTasks] = useState<ListedTask[]>(() => SAMPLE_TASKS.filter((task) => task.id < 6))
 
-  if (!isLoading && token) {
-    return <Navigate to="/dashboard" replace />
-  }
+  if (!isLoading && token) return <Navigate to="/dashboard" replace />
+
+  const move = (moved: ListedTask, status: TaskStatus) =>
+    setTasks((before) => before.map((task) => (task.id === moved.id ? { ...task, status } : task)))
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col">
-      {/* Nav */}
-      <nav className="border-b border-slate-900 px-4 sm:px-6 py-4">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <span className="text-slate-100 font-semibold text-lg">Volunteer</span>
-          <div className="flex items-center gap-3">
-            <Link to="/login">
-              <Button variant="ghost" size="sm">
-                Sign in
-              </Button>
+    <div className="landing">
+      <header>
+        <p className="brand">Volunteer</p>
+        <nav aria-label="Account">
+          <Link to="/login">Sign in</Link>
+          <Link to="/register" className="button">
+            Create account
+          </Link>
+        </nav>
+      </header>
+      <main>
+        <div className="pitch">
+          <h1>A to-do list for people who organise volunteers</h1>
+          <p>Add what needs doing, tick it off, and see what’s left. Paste messy notes and AI writes the task for you.</p>
+          <div className="row">
+            <Link to="/register" className="button button-main">
+              Create account
             </Link>
-            <Link to="/register">
-              <Button size="sm">Get started</Button>
-            </Link>
+            <SampleButton className="button" />
           </div>
         </div>
-      </nav>
-
-      {/* Hero */}
-      <main className="flex-1 flex flex-col items-center justify-center px-4 text-center py-16">
-        <div className="max-w-2xl mx-auto">
-          <h1 className="text-4xl sm:text-5xl font-bold text-slate-100 leading-tight">
-            Organize your volunteer work.{' '}
-            <span className="text-brand-500">Powered by AI.</span>
-          </h1>
-          <p className="mt-4 text-lg text-slate-400 max-w-md mx-auto">
-            Track tasks, categorize work, and extract to-dos from your notes — all in one place.
-          </p>
-          <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-            <Link to="/register">
-              <Button size="lg">Get started free</Button>
-            </Link>
-            <Link to="/login">
-              <Button variant="secondary" size="lg">
-                Sign in
-              </Button>
-            </Link>
-          </div>
-          <div className="mt-6 flex justify-center">
-            <DemoButton />
-          </div>
-        </div>
-
-        {/* Features */}
-        <div className="mt-24 grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-4xl mx-auto w-full">
-          {features.map((f) => (
-            <div
-              key={f.title}
-              className="bg-slate-900 border border-slate-800 rounded-xl p-6 text-left"
-            >
-              <h3 className="font-semibold text-slate-100 mb-2">{f.title}</h3>
-              <p className="text-sm text-slate-400">{f.description}</p>
-            </div>
-          ))}
-        </div>
+        <section className="try" aria-labelledby="try-heading">
+          <h2 id="try-heading">Try it with these example tasks</h2>
+          <AddTask
+            status="pending"
+            canPickStatus
+            onAdd={async ({ title, description = null, status = 'pending' }) =>
+              setTasks((before) => [{ id: Date.now(), title, description, status }, ...before])
+            }
+          />
+          <ListView
+            tasks={tasks}
+            counts={countByStatus(tasks)}
+            show={null}
+            readOnly={false}
+            onMove={move}
+            onDelete={(gone) => setTasks((before) => before.filter((task) => task.id !== gone.id))}
+          />
+        </section>
       </main>
-
-      <footer className="py-8 text-center text-xs text-slate-600 border-t border-slate-900">
-        Volunteer Task Manager
-      </footer>
     </div>
   )
 }

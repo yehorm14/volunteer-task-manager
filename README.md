@@ -9,7 +9,7 @@ A task manager for volunteer coordinators, with optional GPT-4o-mini helpers for
 
 **Live demo: [volunteer-task-manager.vercel.app](https://volunteer-task-manager.vercel.app)**. Choose **Try the sample workspace** to look around without an account (read-only; the free API can take about a minute to wake up).
 
-![Dashboard showing five tasks grouped by status](docs/images/dashboard.png)
+![The task list, grouped into To do, In progress and Done](docs/images/dashboard.png)
 
 ## Why it is useful
 
@@ -21,7 +21,7 @@ A task manager for volunteer coordinators, with optional GPT-4o-mini helpers for
 
 - Register and log in with email and password (at least 8 characters, bcrypt hashes, JWT bearer tokens). Emails are validated and stored lower-case, so login ignores case and `A@x.com` and `a@x.com` are one account.
 - Create, view, edit and delete tasks with `pending`, `in_progress` and `completed` status (the API rejects anything else; sending `description: null` clears the description).
-- Dashboard with status counts, filter tabs and optimistic updates that roll back on failure.
+- A list grouped by status, a drag-and-drop board, search, Undo, and optimistic updates that roll back on failure.
 - Ownership checks on every task route; another user's task returns 404.
 - AI categorise: one-word category and short explanation for a task.
 - AI extract: saves a task parsed from free-text notes using structured output.
@@ -32,7 +32,7 @@ A task manager for volunteer coordinators, with optional GPT-4o-mini helpers for
 
 ```mermaid
 flowchart LR
-    SPA["React SPA<br/>(Vite, TypeScript, Tailwind)"] -->|"JSON over HTTPS<br/>Bearer JWT"| API
+    SPA["React SPA<br/>(Vite, TypeScript)"] -->|"JSON over HTTPS<br/>Bearer JWT"| API
     subgraph API["FastAPI"]
         direction TB
         R1["auth router"]
@@ -70,7 +70,7 @@ Interactive docs are served at `/docs`. All task routes act only on the signed-i
 ## Tech stack
 
 - Backend: Python 3.13, FastAPI, SQLAlchemy, PyJWT, bcrypt, Pydantic v2
-- Frontend: React 18, TypeScript, Vite, Tailwind CSS, React Router
+- Frontend: React 19, TypeScript, Vite, React Router, dnd-kit
 - Data and AI: SQLite, OpenAI `gpt-4o-mini`
 - Tooling: pytest, GitHub Actions
 
@@ -135,9 +135,9 @@ CI (`.github/workflows/ci.yml`) runs `ruff check .` and the backend tests, a Pos
 cd frontend && npm ci && npm test
 ```
 
-The browser test runs against the local Vite app with mocked task requests. Run `npx playwright install chromium` and `npm run test:e2e` from `frontend`. CI runs the same test to verify keyboard focus, background inertness and the create-task dialog’s accessible name.
+The browser test runs against the local Vite app with mocked task requests. Run `npx playwright install chromium` and `npm run test:e2e` from `frontend`. CI runs the same tests. They check accessibility with axe, keyboard focus in dialogs, dragging on the board and a 320px screen.
 
-Vitest, Testing Library and msw run the real app in jsdom against an in-memory fake of the API. Nothing touches a live backend, provider or database, and any request a test has not mocked fails the test. They cover sign-in, creating, status changes, filtering and deleting tasks, legacy statuses, a failed status change, delete and create (the list is restored and the user is told why), a failed load, a stale list response, overlapping edits, registration (success, taken email, validation error), the landing page with and without the sample-workspace button, loading and editing a task on its own page, and returning to the requested page after sign-in.
+Vitest, Testing Library and msw run the real app in jsdom against an in-memory fake of the API. Nothing touches a live backend, provider or database, and any request a test has not mocked fails the test. They cover sign-in, creating, status changes, Undo, filtering, searching and deleting tasks, legacy statuses, a failed status change, delete and create (the list is restored and the user is told why), a failed load, a stale list response, overlapping edits, registration (success, taken email, validation error), the landing page with and without the sample-workspace button, opening and editing a task, and returning to the requested page after sign-in.
 
 ## Limitations
 

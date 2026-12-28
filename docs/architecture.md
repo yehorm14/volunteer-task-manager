@@ -1,6 +1,6 @@
 # Architecture
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-28_
 
 ## Overview
 Volunteer Task Manager is a task list for volunteer coordinators. A React single-page app (hosted on Vercel) talks to a FastAPI JSON API (hosted on Render) over HTTPS with a bearer JWT. Each user sees only their own tasks. Two optional AI helpers call OpenAI: one suggests a category for a task, the other turns free-text notes into a new task, both behind a per-user daily quota. A read-only demo account can be enabled for public visitors.
@@ -26,8 +26,8 @@ flowchart LR
 | Database | SQLite (default), Postgres | Postgres 16 in CI | `psycopg2-binary` driver |
 | Auth | PyJWT (HS256), bcrypt | ~=2.10, ~=5.1 | 30 minute access token; demo tokens 15 minutes |
 | AI | openai SDK | ~=3.69 | model `gpt-4o-mini`, optional |
-| Frontend | React, React Router, Axios | 18.3, 7.18, 1.21+ | TypeScript 5 strict |
-| Build and style | Vite, Tailwind CSS | 8.4, 3.4 | dev server proxies `/api` to port 8000 |
+| Frontend | React, React Router, Axios, dnd-kit | 19.3, 7.18, 1.21+, 6.3 | TypeScript 5 strict |
+| Build and style | Vite, plain CSS | 8.4 | `src/index.css`, see [design.md](design.md); dev server proxies `/api` to port 8000 |
 | Tests | pytest, Vitest + msw, Playwright + axe | Playwright 1.66 | e2e mocks the API |
 | Hosting | Render (API), Vercel (SPA) | | `render.yaml`, `frontend/vercel.json` |
 | CI | GitHub Actions | | `.github/workflows/ci.yml`, actions pinned by SHA |
@@ -49,13 +49,14 @@ flowchart LR
 | `backend/seed_demo.py`, `demo.py` | Seed and identify the read-only demo workspace | models | demo tests |
 | `frontend/src/services/api.ts` | Axios client, token header, 401 handling, task paging and totals | Axios | `paging.test.tsx` |
 | `frontend/src/context/` | `AuthContext`, `TasksContext` (task state, optimistic updates) | `api.ts` | `tasksContext.test.tsx` |
-| `frontend/src/pages/` | Landing, Login, Register, Dashboard, TaskDetail | context, components | `dashboard.test.tsx`, others partial |
-| `frontend/src/components/` | auth (`ProtectedRoute`), layout, tasks (cards, AI panel), ui primitives | context | `aiPanel.test.tsx` |
-| `frontend/e2e/` | Playwright flows with mocked API and axe checks | Playwright | 2 tests |
+| `frontend/src/pages/` | `Landing`, `AuthPage` (sign in and register), `TasksPage` (the list and board; `/tasks/:id` opens a task on top of it) | hooks, components | `dashboard.test.tsx`, `pages.test.tsx` |
+| `frontend/src/components/` | auth (`ProtectedRoute`, sample button), tasks (list, board, add field, menu, dialogs), ui (modal, toast, icons) | hooks | `dashboard.test.tsx`, `notesToTask.test.tsx` |
+| `frontend/src/hooks/` | One task (`useTask`), list actions (`useTaskActions`), AI helpers, sign-in form | context, `api.ts` | through the pages |
+| `frontend/e2e/` | Playwright flows with mocked API and axe checks | Playwright | 6 tests |
 
 ## Data flow
-1. **Sign in.** `Login.tsx` posts to `/auth/login` (rate limited per route and IP). The API checks the bcrypt hash and returns a JWT. The SPA stores it in `localStorage` and `api.ts` sends it as `Authorization: Bearer` on every request; a 401 clears it and sends the user back to login.
-2. **Work with tasks.** `TasksContext` loads the first page of `/tasks` (100 tasks) and renders it at once; further pages load when the user presses "Load more tasks" (`getTaskPage` in `frontend/src/services/api.ts`). The status filter is sent to the API as `status`, so it finds tasks on any page, and the stat tiles use `/tasks/totals`, refreshed after every create, status change and delete. If totals cannot be loaded, the dashboard counts the loaded tasks instead. Create, update and delete go through `WritableUser` and `get_owned_task`, so demo users cannot write and other users' tasks return 404.
+1. **Sign in.** `AuthPage.tsx` posts to `/auth/login` (rate limited per route and IP). The API checks the bcrypt hash and returns a JWT. The SPA stores it in `localStorage` and `api.ts` sends it as `Authorization: Bearer` on every request; a 401 clears it and sends the user back to login.
+2. **Work with tasks.** `TasksContext` loads the first page of `/tasks` (100 tasks) and renders it at once; further pages load when the user presses "Load more tasks" (`getTaskPage` in `frontend/src/services/api.ts`). The status filter is sent to the API as `status`, so it finds tasks on any page. The counts in the side menu come from the loaded tasks when all of them are loaded, and otherwise from `/tasks/totals`, refreshed after every create, status change and delete. Search looks through the loaded tasks only. Create, update and delete go through `WritableUser` and `get_owned_task`, so demo users cannot write and other users' tasks return 404.
 3. **AI helpers.** `/tasks/{id}/ai-categorize` and `/tasks/extract` validate the request, then charge the user's daily quota in `ai_usage` inside the handler, then call OpenAI through `ai_client.py` (one model constant `AI_MODEL`, one SDK retry, capped `max_tokens`). Any failure after the charge refunds it on the same day. Without `OPENAI_API_KEY` the endpoints report AI as unavailable.
 
 ## Data model

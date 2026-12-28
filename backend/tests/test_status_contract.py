@@ -29,9 +29,9 @@ def test_typescript_union_matches():
 
 
 def test_frontend_labels_cover_every_status():
-    src = (REPO / "frontend/src/components/tasks/TaskStatusBadge.tsx").read_text()
-    for status in TASK_STATUSES:
-        assert re.search(rf"\b{status}:\s*\{{\s*label:", src), status
+    src = (REPO / "frontend/src/utils/status.ts").read_text()
+    labels = re.search(r"STATUS_LABELS[^=]+= \{(.+?)\}", src, re.S).group(1)
+    assert tuple(re.findall(r"(\w+): '", labels)) == TASK_STATUSES
 
 
 @pytest.mark.parametrize(

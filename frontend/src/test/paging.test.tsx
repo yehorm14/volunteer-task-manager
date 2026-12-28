@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { TASK_PAGE_SIZE, getTaskPage } from '../services/api'
 import { HttpResponse, db, delay, http, seed, server } from './server'
-import { renderApp } from './renderApp'
+import { countOf, deleteTask, pickFromMenu, renderApp } from './renderApp'
 
 /** Count GET /tasks list requests (not /tasks/:id or /tasks/totals) made by the app. */
 let listRequests: URL[] = []
@@ -15,12 +15,6 @@ beforeEach(() => {
   })
   return () => server.events.removeAllListeners()
 })
-
-/** The number on a stat tile, e.g. statValue('Pending') -> '3' */
-function statValue(label: string) {
-  const tile = screen.getAllByText(label).map((el) => el.closest('div.bg-slate-900'))
-  return tile.find((t) => t?.querySelector('p.text-2xl'))?.querySelector('p.text-2xl')?.textContent
-}
 
 function seedMany(n: number, status = (i: number) => (i % 4 === 0 ? 'completed' : 'pending')) {
   return seed(Array.from({ length: n }, (_, i) => ({ title: `Task ${i + 1}`, status: status(i + 1) })))
@@ -47,9 +41,9 @@ describe('dashboard paging', () => {
     expect(await screen.findByText('Task 100')).toBeInTheDocument()
     expect(screen.queryByText('Task 101')).not.toBeInTheDocument()
     expect(listRequests).toHaveLength(1)
-    expect(await screen.findByText('1000 tasks total')).toBeInTheDocument()
-    expect(statValue('Completed')).toBe('250')
-    expect(statValue('Pending')).toBe('750')
+    await waitFor(() => expect(countOf('All tasks')).toBe(1000))
+    expect(countOf('Done')).toBe(250)
+    expect(countOf('To do')).toBe(750)
   })
 
   it('does not wait for later pages: a slow second page cannot block the first render', async () => {
@@ -109,7 +103,7 @@ describe('dashboard paging', () => {
     renderApp('/dashboard')
     expect(await screen.findByText('Task 1')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Completed' }))
+    await user.click(screen.getByRole('link', { name: /^Done/ }))
     expect(await screen.findByText('Task 201')).toBeInTheDocument()
     expect(screen.getByText('Task 202')).toBeInTheDocument()
     expect(screen.queryByText('Task 1')).not.toBeInTheDocument()
@@ -120,22 +114,18 @@ describe('dashboard paging', () => {
     seedMany(120, () => 'pending')
     const user = userEvent.setup()
     renderApp('/dashboard')
-    expect(await screen.findByText('120 tasks total')).toBeInTheDocument()
+    await waitFor(() => expect(countOf('All tasks')).toBe(120))
 
-    await user.click(screen.getAllByRole('button', { name: '+ New task' })[0])
-    await user.type(screen.getByLabelText('Title'), 'Pack food boxes')
-    await user.click(screen.getByRole('button', { name: 'Create task' }))
-    expect(await screen.findByText('121 tasks total')).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: 'Add a task' }), 'Pack food boxes{Enter}')
+    await waitFor(() => expect(countOf('All tasks')).toBe(121))
 
-    const card = screen.getByRole('heading', { name: 'Task 1' }).closest('div.group') as HTMLElement
-    await user.click(within(card).getByRole('button', { name: 'Mark in progress' }))
-    await waitFor(() => expect(statValue('In Progress')).toBe('1'))
-    expect(statValue('Pending')).toBe('120')
+    await pickFromMenu(user, 'Task 1', 'Move to In progress')
+    await waitFor(() => expect(countOf('In progress')).toBe(1))
+    expect(countOf('To do')).toBe(120)
 
-    await user.click(within(card).getByRole('button', { name: 'Delete' }))
-    await user.click(within(card).getByRole('button', { name: 'Confirm' }))
-    expect(await screen.findByText('120 tasks total')).toBeInTheDocument()
-    expect(statValue('In Progress')).toBe('0')
+    await deleteTask(user, 'Task 1')
+    await waitFor(() => expect(countOf('All tasks')).toBe(120))
+    expect(countOf('In progress')).toBe(0)
   })
 
   it('after deleting a loaded task, Load more asks from the shifted offset and misses nothing', async () => {
@@ -144,9 +134,7 @@ describe('dashboard paging', () => {
     renderApp('/dashboard')
     expect(await screen.findByText('Task 100')).toBeInTheDocument()
 
-    const card = screen.getByRole('heading', { name: 'Task 5' }).closest('div.group') as HTMLElement
-    await user.click(within(card).getByRole('button', { name: 'Delete' }))
-    await user.click(within(card).getByRole('button', { name: 'Confirm' }))
+    await deleteTask(user, 'Task 5')
     await waitFor(() => expect(screen.queryByText('Task 5')).not.toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: 'Load more tasks' }))
@@ -163,12 +151,11 @@ describe('dashboard paging', () => {
     const user = userEvent.setup()
     renderApp('/dashboard')
     expect(await screen.findByText('Task 1')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Pending' }))
+    await user.click(screen.getByRole('link', { name: /^To do/ }))
     await waitFor(() => expect(listRequests[listRequests.length - 1]?.searchParams.get('status')).toBe('pending'))
     expect(await screen.findByText('Task 100')).toBeInTheDocument()
 
-    const card = screen.getByRole('heading', { name: 'Task 3' }).closest('div.group') as HTMLElement
-    await user.click(within(card).getByRole('button', { name: 'Mark in progress' }))
+    await pickFromMenu(user, 'Task 3', 'Move to In progress')
     await waitFor(() => expect(db.tasks[2].status).toBe('in_progress'))
 
     await user.click(screen.getByRole('button', { name: 'Load more tasks' }))
@@ -200,9 +187,7 @@ describe('dashboard paging', () => {
 
     await user.click(screen.getByRole('button', { name: 'Load more tasks' }))
     await waitFor(() => expect(releaseFirstPage2).not.toBeNull())
-    const card = screen.getByRole('heading', { name: 'Task 5' }).closest('div.group') as HTMLElement
-    await user.click(within(card).getByRole('button', { name: 'Delete' }))
-    await user.click(within(card).getByRole('button', { name: 'Confirm' }))
+    await deleteTask(user, 'Task 5')
     await waitFor(() => expect(db.tasks).toHaveLength(149))
     releaseFirstPage2!()
 
@@ -212,16 +197,17 @@ describe('dashboard paging', () => {
     expect(screen.getAllByText(/^Task \d+$/)).toHaveLength(149)
   })
 
-  it('keeps the filter tabs when totals fail and the chosen filter matches nothing', async () => {
+  it('keeps the lists and hides unknown numbers when totals fail and the chosen filter matches nothing', async () => {
     seedMany(3, () => 'pending')
     server.use(http.get('/api/tasks/totals', () => HttpResponse.json({ detail: 'busy' }, { status: 500 })))
     const user = userEvent.setup()
     renderApp('/dashboard')
     expect(await screen.findByText('Task 1')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Completed' }))
-    expect(await screen.findByText('No completed tasks')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'All' }))
+    await user.click(screen.getByRole('link', { name: /^Done/ }))
+    expect(await screen.findByText('Nothing under Done.')).toBeInTheDocument()
+    expect(countOf('To do')).toBeNull()
+    await user.click(screen.getByRole('link', { name: /^All tasks/ }))
     expect(await screen.findByText('Task 1')).toBeInTheDocument()
   })
 })
