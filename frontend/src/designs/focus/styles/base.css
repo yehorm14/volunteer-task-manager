@@ -1,0 +1,165 @@
+/* Public Sans, SIL Open Font License: see fonts/OFL.txt */
+@font-face {
+  font-family: 'Public Sans';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../fonts/latin.woff2') format('woff2');
+}
+
+html:has(.focus) {
+  color-scheme: dark;
+  background: #07281f;
+}
+
+body:has(.focus) {
+  margin: 0;
+}
+
+.focus {
+  --wall: #0b3a2d;
+  --deep: #07281f;
+  --sun: #e9ecb0;
+  --text: #f6f8ec;
+  --soft: #cfdccb;
+  --gutter: clamp(0.75rem, 4vw, 4rem);
+  --inset: clamp(1.5rem, 5vw, 4.5rem);
+  --shade: 5.5rem;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  position: relative;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--deep);
+  color: var(--text);
+  font: 400 1.0625rem/1.5 'Public Sans', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The front page has its headline above the pane. */
+.focus:has(.offer) {
+  --shade: 11rem;
+}
+
+.focus *,
+.focus *::before,
+.focus *::after {
+  box-sizing: border-box;
+}
+
+.focus :where(h1, h2, h3, p, ul, ol) {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  list-style: none;
+}
+
+.focus :where(button, input, textarea, select) {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.focus a {
+  color: inherit;
+}
+
+.focus :focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* One strong button, one quiet one. */
+.button,
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.focus .button {
+  justify-content: center;
+  min-height: 3.75rem;
+  padding: 0 2rem;
+  border-radius: 1.25rem;
+  background: var(--sun);
+  color: var(--deep);
+  font-size: 1.1875rem;
+  font-weight: 640;
+  transition: background 0.2s, transform 0.2s var(--ease);
+}
+
+.quiet {
+  font-weight: 500;
+  text-decoration: underline transparent 1.5px;
+  text-underline-offset: 0.35em;
+  transition: text-decoration-color 0.2s;
+}
+
+.button:active {
+  transform: scale(0.98);
+}
+
+.button:disabled,
+.quiet:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    background: #fbfcdc;
+  }
+
+  .quiet:hover:not(:disabled) {
+    text-decoration-color: currentColor;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2rem;
+}
+
+.hint {
+  color: var(--soft);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: 1rem;
+  background: #f3dccb;
+  color: #4a1a0c;
+}
+
+.notice :focus-visible {
+  outline-color: #4a1a0c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus *,
+  .focus *::before {
+    transition-duration: 0.01ms !important;
+  }
+}

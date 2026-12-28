@@ -1,0 +1,205 @@
+/* Laid out before showModal runs, so the growing sheet is measured in the right place. */
+.sheet-dialog {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: var(--gutter);
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ink);
+}
+
+.sheet-dialog::backdrop {
+  background: transparent;
+}
+
+.sheet-dialog-shade {
+  position: absolute;
+  inset: 0;
+  /* The colour of the task's field floods the wall and leaves it faintly in view. */
+  transition: background-color 0.25s;
+}
+
+.big-sheet {
+  position: relative;
+  width: min(100%, 52rem);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+}
+
+.big-sheet-inner {
+  display: grid;
+  gap: 1.75rem;
+  padding: 1.25rem clamp(1.25rem, 4vw, 3.5rem) clamp(1.5rem, 3vw, 2.75rem);
+}
+
+.big-sheet-inner > *,
+.big-sheet-inner form > * {
+  min-width: 0;
+}
+
+.wall-app .big-sheet-close {
+  justify-self: end;
+  margin-bottom: -1rem;
+}
+
+.big-sheet form {
+  display: grid;
+  justify-items: start;
+  gap: 1.5rem;
+}
+
+.big-sheet-title {
+  font-size: clamp(2rem, 4.2vw, 3.5rem);
+  line-height: 1;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.big-sheet-text {
+  max-width: 60ch;
+  font-size: 1.25rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.written {
+  display: grid;
+  width: 100%;
+  gap: 0.375rem;
+}
+
+.written textarea {
+  width: 100%;
+  padding: 0.5rem 0 0.75rem;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  font-family: inherit;
+  font-weight: 450;
+  line-height: 1.4;
+  min-height: 5.5rem;
+  field-sizing: content;
+  resize: vertical;
+}
+
+@supports (field-sizing: content) {
+  .written textarea {
+    resize: none;
+  }
+}
+
+.wall-app .written-title {
+  min-height: 0;
+  font-family: 'Anybody', 'Arial Black', sans-serif;
+  font-size: clamp(1.75rem, 3.6vw, 3rem);
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.wall-app .written-notes {
+  min-height: 12rem;
+}
+
+.written textarea:focus-visible {
+  outline: 0;
+  border-bottom-color: var(--cobalt);
+  box-shadow: 0 3px 0 var(--cobalt);
+}
+
+.written textarea[aria-invalid='true'] {
+  border-bottom-color: var(--danger);
+}
+
+.status-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.wall-app .status-picker button {
+  position: relative;
+  min-height: 4rem;
+  padding: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  font-weight: 650;
+}
+
+.wall-app .status-picker button + button {
+  margin-left: -2px;
+}
+
+.wall-app .status-picker [aria-pressed='true'].on-pending {
+  background: var(--marigold);
+}
+
+.wall-app .status-picker [aria-pressed='true'].on-in_progress {
+  background: var(--pink);
+}
+
+.wall-app .status-picker [aria-pressed='true'].on-completed {
+  background: var(--cobalt);
+  color: #fff;
+}
+
+.wall-app .status-picker :focus-visible {
+  z-index: 1;
+  outline-color: var(--ink);
+}
+
+.category {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.category p {
+  flex: 1 1 16rem;
+}
+
+.category p:empty {
+  display: none;
+}
+
+.big-sheet-end {
+  min-height: 3rem;
+}
+
+.big-sheet-delete {
+  margin-left: auto;
+}
+
+@media (max-width: 800px) {
+  .sheet-dialog {
+    /* A strip of the field stays in view above the sheet. */
+    place-items: stretch;
+    padding: 3.5rem 0 0;
+  }
+
+  .big-sheet {
+    width: 100%;
+  }
+
+  .big-sheet-inner {
+    padding-block: 0.5rem 2rem;
+  }
+
+  .wall-app .status-picker button {
+    font-size: 0.9375rem;
+  }
+}

@@ -1,0 +1,221 @@
+@font-face {
+  font-family: 'Anybody';
+  src: url('../fonts/anybody/latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 50% 150%;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('../fonts/instrument-sans/latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+body:has(.wall-app) {
+  margin: 0;
+}
+
+.wall-app {
+  --ink: #12123a;
+  --marigold: #ffb91a;
+  --pink: #ff5c8d;
+  --cobalt: #1f3be0;
+  --danger: #b4103c;
+  --gutter: clamp(1rem, 1.7vw, 2rem);
+
+  color-scheme: light;
+  color: var(--ink);
+  font: 450 1rem/1.45 'Instrument Sans', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+.wall-app *,
+.wall-app *::before {
+  box-sizing: border-box;
+}
+
+:where(.wall-app) :where(h1, h2, h3, p, ul) {
+  margin: 0;
+  padding: 0;
+}
+
+.wall-app ul {
+  list-style: none;
+}
+
+/* The three fields. A field sets its own text colour, so everything on it stays readable. */
+.on-pending {
+  background: var(--marigold);
+  color: var(--ink);
+}
+
+.on-in_progress {
+  background: var(--pink);
+  color: var(--ink);
+}
+
+.on-completed {
+  background: var(--cobalt);
+  color: #fff;
+}
+
+/* One row of the wall: a cell in each field. */
+.tri {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tri > * {
+  padding-inline: var(--gutter);
+}
+
+.headline,
+.field-head,
+.auth h1,
+.notes-demo h2,
+.closing h2,
+.big-sheet-title,
+.written-title {
+  font-family: 'Anybody', 'Arial Black', sans-serif;
+  font-weight: 800;
+  font-stretch: 110%;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+}
+
+.brand {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+}
+
+.wall-app a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+:where(.wall-app) :where(button) {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  text-decoration: none;
+  text-align: center;
+}
+
+.wall-app .button {
+  font-weight: 650;
+}
+
+.wall-app .button-ink {
+  background: var(--ink);
+  color: #fff;
+}
+
+.wall-app .button-white {
+  background: #fff;
+  color: var(--ink);
+}
+
+.wall-app .button-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.wall-app .button-line {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.wall-app .button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.wall-app .text-button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+@media (hover: hover) {
+  .wall-app :is(.text-button, a):hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .wall-app .button:not(:disabled):hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+  }
+}
+
+.wall-app :focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+.wall-app h2[tabindex='-1']:focus-visible {
+  outline-offset: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 1rem 1.25rem;
+  background: var(--ink);
+  color: #fff;
+}
+
+.notice-floating {
+  position: fixed;
+  z-index: 5;
+  inset-inline: var(--gutter);
+  bottom: var(--gutter);
+  width: fit-content;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

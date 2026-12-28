@@ -24,9 +24,14 @@ function ScreenJumper() {
       const path = typeof screen === 'string' ? SCREENS[screen] : undefined
       if (!path) return
       const needsSession = screen === 'tasks' || screen === 'task'
-      if (needsSession && !token) await login('you@example.com', 'preview')
+      if (needsSession && !token) {
+        // Leave the sign-in page first: it would send the new session to the page asked for earlier.
+        navigate('/')
+        await login('you@example.com', 'preview')
+      }
       if (!needsSession && token) logout()
-      navigate(path)
+      // After the redirects that a changed session triggers.
+      setTimeout(() => navigate(path), 50)
     }
     const onMessage = (event: MessageEvent) => {
       if (event.source === window.parent) void go((event.data as { screen?: unknown } | null)?.screen)

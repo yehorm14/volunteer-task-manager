@@ -1,0 +1,394 @@
+.screen {
+  position: relative;
+  isolation: isolate;
+  width: min(100% - 2 * var(--gutter), 76rem);
+  margin-inline: auto;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 1.75rem;
+  min-height: 5.5rem;
+  padding-inline: var(--inset);
+  white-space: nowrap;
+}
+
+.top nav {
+  display: flex;
+  gap: 1.75rem;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-inline-end: auto;
+  font-size: 1.1875rem;
+  font-weight: 660;
+  text-decoration: none;
+}
+
+.top-note {
+  color: var(--soft);
+}
+
+main > .notice {
+  margin-bottom: 0.75rem;
+}
+
+.title {
+  max-width: 21ch;
+  font-weight: 630;
+  letter-spacing: -0.028em;
+  line-height: 1.04;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.focus .title {
+  font-size: clamp(2.375rem, 6vw, 5.25rem);
+}
+
+.focus .title[data-size='xl'] {
+  font-size: clamp(3rem, 8.5vw, 7.5rem);
+}
+
+.focus .title[data-size='m'] {
+  max-width: 26ch;
+  font-size: clamp(1.875rem, 4.4vw, 3.75rem);
+}
+
+.focus .title[data-size='s'] {
+  max-width: 38ch;
+  font-size: clamp(1.5rem, 2.9vw, 2.5rem);
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.stage-text,
+.message {
+  position: relative;
+}
+
+.focus .stage-detail {
+  max-width: 54ch;
+  margin-top: 1.5rem;
+  font-size: clamp(1.125rem, 1.7vw, 1.4375rem);
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.stage-text .stage-detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.actions .quiet,
+.category .quiet,
+.queue-side .quiet,
+.overview-more .quiet {
+  text-decoration-color: rgb(246 248 236 / 0.4);
+}
+
+.stage-state {
+  margin-inline-start: auto;
+}
+
+/* The queue: the next titles wait under the glass. */
+.queue {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2rem;
+  padding: 1.25rem var(--inset) 2rem;
+}
+
+.queue-next li:first-child {
+  font-size: 1.375rem;
+}
+
+.queue-next button {
+  max-width: 100%;
+  min-height: 2.75rem;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  cursor: pointer;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* The pile: one sheet for each finished task. */
+.focus .pile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.pile-sheets {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: 3rem;
+}
+
+.pile-sheets i {
+  width: 2.25rem;
+  height: 3px;
+  background: var(--sun);
+}
+
+/* The queue opened: one plain surface, no glass. */
+.focus dialog {
+  color: var(--text);
+  background: var(--deep);
+  border: 0;
+}
+
+.overview {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+
+.overview-inner {
+  width: min(100% - 2 * var(--gutter), 64rem);
+  margin-inline: auto;
+  padding-bottom: 5rem;
+}
+
+.overview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 5.5rem;
+}
+
+.overview-bar h2 {
+  font-size: 1.1875rem;
+  font-weight: 660;
+}
+
+.focus .overview-filter {
+  width: 100%;
+  padding: 0.75rem 0;
+  border: 0;
+  border-bottom: 2px solid var(--soft);
+  border-radius: 0;
+  background: none;
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  font-weight: 630;
+  letter-spacing: -0.028em;
+}
+
+.focus .overview-filter:focus {
+  outline: 0;
+  border-color: var(--sun);
+}
+
+.focus ::placeholder {
+  color: var(--soft);
+  opacity: 0.8;
+}
+
+.group {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 0 2rem;
+  margin-top: 3rem;
+}
+
+.group h3 {
+  padding-top: 0.625rem;
+  color: var(--soft);
+}
+
+.group li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.row-title {
+  flex: 1;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 1.25rem;
+  font-weight: 540;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.focus .row-delete {
+  color: var(--soft);
+  font-weight: 400;
+}
+
+@media (hover: hover) {
+  .queue-next button:hover,
+  .row-title:hover {
+    color: var(--sun);
+  }
+}
+
+.overview-none,
+.overview-more {
+  margin-top: 3rem;
+}
+
+.ask {
+  width: min(100% - 2rem, 32rem);
+  padding: 2rem;
+  border-radius: 1.75rem;
+}
+
+.focus .ask {
+  background: #0f4636;
+}
+
+.ask::backdrop {
+  background: rgb(3 20 15 / 0.7);
+}
+
+.ask h2 {
+  margin-bottom: 1rem;
+  font-size: 1.75rem;
+  font-weight: 630;
+  letter-spacing: -0.02em;
+}
+
+.ask p {
+  overflow-wrap: anywhere;
+}
+
+.ask .actions {
+  margin-top: 2rem;
+}
+
+/* Writing: one field, as large as the pane. */
+.write {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.write-label {
+  color: var(--soft);
+}
+
+.focus .write-field {
+  flex: 1;
+  min-height: 9rem;
+  padding: 0;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: none;
+  caret-color: var(--sun);
+  font-size: clamp(1.625rem, 3.6vw, 3rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+@media (max-width: 47.99rem) {
+  .top {
+    gap: 0 1.25rem;
+    min-height: 4rem;
+  }
+
+  .name-rest {
+    display: none;
+  }
+
+  .top-sample {
+    flex-wrap: wrap;
+    padding-bottom: 0.5rem;
+  }
+
+  .top-sample .top-note {
+    order: 1;
+    width: 100%;
+  }
+
+  .top nav {
+    gap: 1rem;
+  }
+
+  .top-email {
+    display: none;
+  }
+
+  .pane {
+    min-height: 66dvh;
+  }
+
+  .actions {
+    gap: 0.25rem 1.25rem;
+  }
+
+  .pane .button {
+    width: 100%;
+  }
+
+  .queue {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+    padding-block: 0.75rem 1.5rem;
+  }
+
+  .queue-next li:nth-child(n + 2) {
+    display: none;
+  }
+
+  .queue-side {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 1rem;
+  }
+
+  .group {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 2rem;
+  }
+}
+
+@media (max-width: 22.99rem) {
+  .top {
+    gap: 0 0.75rem;
+    padding-inline: 0.5rem;
+    font-size: 0.9375rem;
+  }
+
+  .top nav {
+    gap: 0.75rem;
+  }
+
+  .name {
+    font-size: 1.0625rem;
+  }
+}
