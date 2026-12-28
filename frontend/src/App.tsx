@@ -1,37 +1,32 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { TasksProvider } from './context/TasksContext'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/auth/ProtectedRoute'
-import AppShell from './components/layout/AppShell'
-import Landing from './pages/Landing'
-import Login from './pages/Login'
-import Register from './pages/Register'
-import Dashboard from './pages/Dashboard'
-import TaskDetail from './pages/TaskDetail'
+import { TasksProvider } from './context/TasksContext'
+import { AuthPage } from './pages/AuthPage'
+import { Landing } from './pages/Landing'
+import { TasksPage } from './pages/TasksPage'
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Public routes */}
         <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/login" element={<AuthPage key="login" mode="login" />} />
+        <Route path="/register" element={<AuthPage key="register" mode="register" />} />
 
-        {/* Protected routes — auth guard → tasks context → layout shell */}
         <Route element={<ProtectedRoute />}>
           <Route
             element={
               <TasksProvider>
-                <AppShell />
+                <TasksPage />
               </TasksProvider>
             }
           >
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/tasks/:id" element={<TaskDetail />} />
+            {/* TasksPage reads the address itself, so an open task sits on top of the same list. */}
+            <Route path="/dashboard" element={null} />
+            <Route path="/tasks/:id" element={null} />
           </Route>
         </Route>
 
-        {/* Catch-all */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

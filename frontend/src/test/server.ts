@@ -56,6 +56,11 @@ export const handlers = [
     return HttpResponse.json({ total: db.tasks.length, by_status })
   }),
 
+  http.get(`${API}/tasks/:id`, ({ params }) => {
+    const task = db.tasks.find((t) => t.id === Number(params.id))
+    return task ? HttpResponse.json(task) : HttpResponse.json({ detail: 'Task not found' }, { status: 404 })
+  }),
+
   http.post(`${API}/tasks`, async ({ request }) => {
     const body = (await request.json()) as Partial<Task>
     const task: Task = {
