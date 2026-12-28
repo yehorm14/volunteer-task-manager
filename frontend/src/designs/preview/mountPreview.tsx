@@ -40,6 +40,9 @@ function ScreenJumper() {
     return () => window.removeEventListener('message', onMessage)
   })
 
+  // The page around the preview waits for this before asking for a screen.
+  useEffect(() => window.parent.postMessage('ready', '*'), [])
+
   return null
 }
 

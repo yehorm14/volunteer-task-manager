@@ -1,0 +1,246 @@
+import { useRef, useState } from 'react'
+import { Link, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../../hooks/useAuth'
+import { useTasks } from '../../hooks/useTasks'
+import type { Task, TaskStatus } from '../../types'
+import { TASK_STATUSES, isTaskStatus } from '../../utils/status'
+import { useTaskActions } from '../shared/useTaskActions'
+import { AddTask } from './AddTask'
+import { BoardView } from './BoardView'
+import { DeleteDialog } from './DeleteDialog'
+import { Icon } from './Icon'
+import { ListView } from './ListView'
+import { NotesDialog } from './NotesDialog'
+import { STATUS_LABELS, countByStatus, matches, statusOf, type ListedTask, type StatusCounts } from './statuses'
+import { TaskDialog } from './TaskDialog'
+import type { TaskHandlers } from './TaskItem'
+import { Toast, type ToastMessage } from './Toast'
+import { useIsNarrow } from './useIsNarrow'
+
+const VIEW_KEY = 'task-view'
+type View = 'list' | 'board'
+
+/** What this design keeps in the history entry of an open task. */
+interface TaskLocationState {
+  fromList?: boolean
+  fromNotes?: boolean
+}
+
+/** The signed-in app. /tasks/:id opens one task on top of the same page. */
+export function TasksPage() {
+  const { user, isDemo, logout } = useAuth()
+  const { tasks, isLoading, error, fetchTasks, addTask, hasMore, isLoadingMore, loadMoreError, loadMore } = useTasks()
+  const actions = useTaskActions()
+  const navigate = useNavigate()
+  const state = useLocation().state as TaskLocationState | null
+  const openId = useMatch('/tasks/:id')?.params.id
+  const [params] = useSearchParams()
+  const isNarrow = useIsNarrow()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const [view, setView] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'list'))
+  const [search, setSearch] = useState('')
+  const [pastingNotes, setPastingNotes] = useState(false)
+  const [deleting, setDeleting] = useState<ListedTask | null>(null)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+
+  // The chosen list is in the address, so Back works and an open task keeps it.
+  const showParam = params.get('show') ?? ''
+  const show = isTaskStatus(showParam) ? showParam : null
+  const query = show ? `?show=${show}` : ''
+  const searching = search.trim() !== ''
+  const asBoard = view === 'board' && !show && !isNarrow
+
+  const isFirstLoad = isLoading && tasks.length === 0
+  const failed = error !== null && tasks.length === 0
+  const ready = !isFirstLoad && !failed
+  const found = searching ? tasks.filter((task) => matches(task, search)) : tasks
+  const visible = show ? found.filter((task) => statusOf(task) === show) : found
+  const counts = countAll()
+  const total = counts.pending + counts.in_progress + counts.completed
+
+  function countAll(): StatusCounts {
+    // With every task loaded, counting them is exact and changes the moment one moves.
+    if (!hasMore) return countByStatus(tasks)
+    const { in_progress, completed } = actions.counts
+    return { pending: actions.total - in_progress - completed, in_progress, completed }
+  }
+
+  function pickView(next: View) {
+    setView(next)
+    localStorage.setItem(VIEW_KEY, next)
+  }
+
+  function move(task: ListedTask, status: TaskStatus) {
+    const before = statusOf(task)
+    void actions.move(task.id, status)
+    setToast({
+      text: status === 'completed' ? 'Task done' : `Moved to ${STATUS_LABELS[status]}`,
+      undo: () => void actions.move(task.id, before),
+    })
+    // The task leaves its place, and the focus would go with it.
+    heading.current?.focus({ preventScroll: true })
+  }
+
+  function closeTask() {
+    if (state?.fromList) navigate(-1)
+    else navigate(`/dashboard${query}`, { replace: true })
+  }
+
+  function confirmDelete(task: ListedTask) {
+    setDeleting(null)
+    if (openId !== undefined) closeTask()
+    void actions.remove(task.id)
+    setToast({ text: 'Task deleted' })
+    heading.current?.focus({ preventScroll: true })
+  }
+
+  function openExtracted(task: Task) {
+    setPastingNotes(false)
+    const next: TaskLocationState = { fromList: true, fromNotes: true }
+    navigate(`/tasks/${task.id}${query}`, { state: next })
+  }
+
+  const handlers: TaskHandlers = {
+    hrefOf: (id) => `/tasks/${id}${query}`,
+    onMove: move,
+    onDelete: setDeleting,
+    readOnly: isDemo,
+  }
+  const taskId = openId && /^[1-9]\d*$/.test(openId) ? Number(openId) : null
+  const emptyText = searching
+    ? `No tasks match “${search.trim()}”.`
+    : show
+      ? `Nothing under ${STATUS_LABELS[show]}.`
+      : isDemo
+        ? 'There are no tasks here.'
+        : 'No tasks yet. Add your first one above.'
+
+  return (
+    <div className="app">
+      <aside>
+        <p className="brand">Volunteer</p>
+        <nav aria-label="Lists">
+          <Link to="/dashboard" aria-current={show ? undefined : 'page'}>
+            All tasks {ready && <span className="count">{total}</span>}
+          </Link>
+          {TASK_STATUSES.map((status) => (
+            <Link
+              key={status}
+              to={`/dashboard?show=${status}`}
+              data-status={status}
+              aria-current={show === status ? 'page' : undefined}
+            >
+              {STATUS_LABELS[status]} {ready && <span className="count">{counts[status]}</span>}
+            </Link>
+          ))}
+        </nav>
+        <div className="account">
+          {!isDemo && <p title={user?.email}>{user?.email}</p>}
+          <button type="button" className="link-button" onClick={logout}>
+            {isDemo ? 'Leave the sample' : 'Sign out'}
+          </button>
+        </div>
+      </aside>
+
+      <main data-view={asBoard ? 'board' : 'list'}>
+        {isDemo && <p className="banner">This is a sample. You can look around, but not change anything.</p>}
+        <header className="page-head">
+          <h1 ref={heading} tabIndex={-1}>
+            {show ? STATUS_LABELS[show] : 'All tasks'}
+          </h1>
+          <div className="tools">
+            <label className="search">
+              <Icon name="search" />
+              <input
+                type="search"
+                aria-label="Search tasks"
+                placeholder="Search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            {!show && !isNarrow && (
+              <div className="view-switch" role="group" aria-label="View">
+                <button type="button" aria-pressed={!asBoard} onClick={() => pickView('list')}>
+                  <Icon name="list" /> List
+                </button>
+                <button type="button" aria-pressed={asBoard} onClick={() => pickView('board')}>
+                  <Icon name="board" /> Board
+                </button>
+              </div>
+            )}
+            {!isDemo && (
+              <button type="button" className="button" onClick={() => setPastingNotes(true)}>
+                <Icon name="notes" /> Add from notes
+              </button>
+            )}
+          </div>
+        </header>
+
+        {actions.actionError && (
+          <div className="ask" role="alert">
+            <p>{actions.actionError}</p>
+            <button type="button" className="button" onClick={actions.dismissActionError}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        {isFirstLoad && <p role="status">Loading your tasks</p>}
+        {failed && (
+          <div className="ask" role="alert">
+            <p>{error}. Nothing is lost.</p>
+            <button type="button" className="button" onClick={() => void fetchTasks()}>
+              Try again
+            </button>
+          </div>
+        )}
+        {ready && (
+          <>
+            {!isDemo && !asBoard && <AddTask key={show} status={show ?? 'pending'} canPickStatus onAdd={addTask} />}
+            {visible.length === 0 && (!asBoard || searching) && !hasMore && <p className="empty">{emptyText}</p>}
+            {asBoard ? (
+              <BoardView
+                tasks={visible}
+                counts={searching ? countByStatus(visible) : counts}
+                onAdd={addTask}
+                {...handlers}
+              />
+            ) : (
+              <ListView tasks={visible} counts={counts} show={show} searching={searching} {...handlers} />
+            )}
+            {hasMore && (
+              <div className="load-more">
+                {searching && <p>Only the {tasks.length} tasks loaded so far were searched.</p>}
+                <button type="button" className="button" disabled={isLoadingMore} onClick={() => void loadMore()}>
+                  {isLoadingMore ? 'Loading' : 'Load more tasks'}
+                </button>
+                {loadMoreError && <p role="alert">{loadMoreError}</p>}
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      <Toast message={actions.actionError ? null : toast} onClose={() => setToast(null)} />
+      {openId !== undefined && (
+        <TaskDialog
+          key={openId}
+          id={taskId}
+          listed={tasks.find((task) => task.id === taskId)}
+          readOnly={isDemo}
+          fromNotes={state?.fromNotes ?? false}
+          onClose={closeTask}
+          onSaved={() => {
+            closeTask()
+            setToast({ text: 'Changes saved' })
+          }}
+          onDelete={setDeleting}
+        />
+      )}
+      {pastingNotes && <NotesDialog onClose={() => setPastingNotes(false)} onExtracted={openExtracted} />}
+      {deleting && (
+        <DeleteDialog task={deleting} onClose={() => setDeleting(null)} onConfirm={() => confirmDelete(deleting)} />
+      )}
+    </div>
+  )
+}
