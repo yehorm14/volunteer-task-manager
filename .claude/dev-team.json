@@ -1,0 +1,26 @@
+{
+  "base_branch": "dev",
+  "release_branch": "main",
+  "land": "pr",
+  "setup": "uv venv --quiet --allow-existing --python 3.13 .venv && uv pip install --quiet --python .venv/bin/python -r backend/requirements-dev.txt && cd frontend && npm ci --silent",
+  "checks": [
+    { "name": "backend lint", "run": ".venv/bin/ruff check ." },
+    { "name": "frontend lint", "run": "cd frontend && npm run lint" },
+    { "name": "types", "run": "cd frontend && npm run typecheck" },
+    { "name": "frontend tests", "run": "cd frontend && npm test" },
+    { "name": "build", "run": "cd frontend && npm run build" },
+    { "name": "backend tests", "run": ".venv/bin/python -m pytest -q" }
+  ],
+  "timeout_seconds": 900,
+  "source_dirs": ["backend", "frontend/src"],
+  "high_risk_paths": [
+    "backend/auth.py",
+    "backend/routers/auth.py",
+    "backend/deps.py",
+    "backend/demo.py",
+    "backend/rate_limit.py",
+    "backend/ai_quota.py",
+    "frontend/src/context/AuthContext.tsx"
+  ],
+  "comments": "few"
+}

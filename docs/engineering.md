@@ -2,14 +2,14 @@
 
 ## Branches
 - `main`: releases only. Changed only by the owner merging a pull request.
-- `dev`: integration. The lead merges reviewed task branches here.
+- `dev`: integration. `devteam merge` lands a task here through a pull request, after it passed together with the newest `dev`.
 - `task/<issue>-<slug>`: one branch per task, created from `dev`, one implementer each.
 
 ## Definition of done
 A task is done when all of these hold:
 1. Every acceptance criterion is met and has a test that proves it.
 2. The full test suite passes on the task branch and again on `dev` after the merge.
-3. The reviewer approved it (no open blocking issues).
+3. A verifier that did not build it ran the app and recorded a pass. High-risk work also has a second review and the owner's approval.
 4. Docs are updated where behaviour, commands or architecture changed (`README.md`, `docs/DEPLOY.md`, `docs/architecture.md`).
 5. The linked issue is updated (checklist ticked or comment with the evidence).
 
@@ -23,7 +23,7 @@ A task is done when all of these hold:
 - Frontend unit tests mock the API with msw (`frontend/src/test/server.ts`); e2e tests mock it with Playwright routes and run an axe check.
 
 ## Code standards
-Conventions found in the repo (there is no formatter or linter yet, so follow the surrounding code):
+Conventions found in the repo (formatting is not enforced, so follow the surrounding code):
 - **Python:** 4-space indent, double quotes, type hints on public functions, module docstrings explaining why. Routers live in `backend/routers/<area>.py` with an `APIRouter(prefix=...)`. Request and response shapes are Pydantic models in `backend/schemas.py`; ORM models in `backend/models.py`.
 - **Auth in routes:** reads use the current-user dependency; writes use `WritableUser` so demo accounts stay read-only; single-task lookups use `get_owned_task` so other users' tasks return 404, never 403.
 - **Status contract:** statuses are defined only in `backend/task_status.py`. The frontend copy in `frontend/src/types/index.ts` is checked by `backend/tests/test_status_contract.py`.

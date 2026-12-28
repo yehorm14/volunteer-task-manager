@@ -23,8 +23,9 @@ dist/
 /package-lock.json
 
 # Claude Code
-.claude/
-Claude.md
+.claude/*
+!.claude/dev-team.json
+!.claude/settings.json
 
 # IDE
 .vscode/
