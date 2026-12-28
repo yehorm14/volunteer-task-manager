@@ -1,14 +1,16 @@
 import { useId, useState, type FormEvent } from 'react'
-import type { Task, TaskCreate } from '../../types'
+import type { Task, TaskCreate, TaskStatus } from '../../types'
 import { MAX_NOTES_LENGTH, useNotesToTask } from '../shared/useAiTools'
 import { SheetDialog } from './SheetDialog'
 import { TaskFields, type TaskDraft } from './TaskFields'
 
 export type NewSheetKind = 'blank' | 'notes'
-export const newSheetLayoutId = (kind: NewSheetKind) => `new-${kind}`
+export const newSheetLayoutId = (kind: NewSheetKind, status: TaskStatus) => `new-${kind}-${status}`
 
 interface NewSheetProps {
   kind: NewSheetKind
+  /** The field a task you write yourself lands in. */
+  status: TaskStatus
   create: (data: TaskCreate) => Promise<boolean>
   creating: boolean
   createError: string | null
@@ -19,7 +21,7 @@ interface NewSheetProps {
 }
 
 /** A fresh sheet: write the task yourself, or paste notes and get one written. */
-export function NewSheet({ kind, create, creating, createError, onClose, onExtracted, returnFocus }: NewSheetProps) {
+export function NewSheet({ kind, status, create, creating, createError, onClose, onExtracted, returnFocus }: NewSheetProps) {
   const [draft, setDraft] = useState<TaskDraft>({ title: '', description: '' })
   const [titleMissing, setTitleMissing] = useState(false)
   const { notes, setNotes, tooLong, canExtract, extract, loading, error } = useNotesToTask()
@@ -33,7 +35,7 @@ export function NewSheet({ kind, create, creating, createError, onClose, onExtra
       setTitleMissing(true)
       return
     }
-    if (await create({ title, description: draft.description.trim() || undefined })) onClose()
+    if (await create({ title, description: draft.description.trim() || undefined, status })) onClose()
   }
 
   async function submitNotes(event: FormEvent) {
@@ -43,8 +45,8 @@ export function NewSheet({ kind, create, creating, createError, onClose, onExtra
   }
 
   const dialog = {
-    layoutId: newSheetLayoutId(kind),
-    field: 'pending' as const,
+    layoutId: newSheetLayoutId(kind, status),
+    field: status,
     onClose,
     returnFocus,
   }

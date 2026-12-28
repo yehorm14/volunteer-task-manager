@@ -71,6 +71,19 @@ describe('board design', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Wash the van' })).not.toBeInTheDocument())
   })
 
+  it('ticks a task off and back, and adds one straight into a column', async () => {
+    const user = await signIn('/dashboard')
+    await user.click(await screen.findByRole('button', { name: /^Finish Order hi-vis vests/ }))
+    expect(within(field('Completed')).getByRole('link', { name: /Order hi-vis vests/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Put Order hi-vis vests/ }))
+    expect(within(field('Pending')).getByRole('link', { name: /Order hi-vis vests/ })).toBeInTheDocument()
+
+    await user.click(within(field('In progress')).getByRole('button', { name: 'Add a task' }))
+    await user.type(screen.getByLabelText('Title'), 'Sort the badges')
+    await user.click(screen.getByRole('button', { name: 'Add task' }))
+    expect(await within(field('In progress')).findByText('Sort the badges')).toBeInTheDocument()
+  })
+
   it('opens a task from its address, saves an edit and guards unsaved text', async () => {
     const user = await signIn('/tasks/5')
     const dialog = await screen.findByRole('dialog', { name: /Find two drivers/ })

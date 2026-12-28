@@ -35,7 +35,8 @@ export function Sheet({ task, href, readOnly, canDrag, onMove, onDelete }: Sheet
       data-draggable={canDrag || undefined}
       {...listeners}
     >
-      <motion.div layout="position">
+      <motion.div layout="position" className={readOnly ? undefined : 'has-check'}>
+        {!readOnly && <Check task={task} onMove={onMove} />}
         <h3>
           {href ? (
             <Link
@@ -66,10 +67,29 @@ export function Sheet({ task, href, readOnly, canDrag, onMove, onDelete }: Sheet
 /** The copy that follows the pointer. */
 export function SheetFace({ task }: { task: SheetTask }) {
   return (
-    <div className="sheet sheet-lifted">
+    <div className={`sheet sheet-lifted on-${fieldOf(task.status)}`}>
       <h3>{task.title}</h3>
       {task.description && <p>{task.description}</p>}
     </div>
+  )
+}
+
+/** One tap finishes the task, and one more brings it back. */
+function Check({ task, onMove }: Pick<SheetProps, 'task' | 'onMove'>) {
+  const done = fieldOf(task.status) === 'completed'
+  return (
+    <button
+      type="button"
+      className="check"
+      data-done={done || undefined}
+      aria-label={done ? `Put ${task.title} back to Pending` : `Finish ${task.title}`}
+      onClick={() => onMove(done ? 'pending' : 'completed')}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m7.5 12.5 3 3 6-6.5" />
+      </svg>
+    </button>
   )
 }
 

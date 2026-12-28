@@ -9,6 +9,7 @@ import './styles/base.css'
 import './styles/board.css'
 import './styles/dialog.css'
 import './styles/pages.css'
+import './styles/looks.css'
 
 /** The wall: three colour fields, one per status, with every task as a sheet you move between them. */
 export default function Design() {

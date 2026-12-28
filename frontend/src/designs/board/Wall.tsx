@@ -27,7 +27,7 @@ export function Wall() {
   const navigate = useNavigate()
   const state = useLocation().state as TaskLocationState | null
   const openId = useMatch('/tasks/:id')?.params.id
-  const [newSheet, setNewSheet] = useState<NewSheetKind | null>(null)
+  const [newSheet, setNewSheet] = useState<{ kind: NewSheetKind; status: TaskStatus } | null>(null)
   const [current, setCurrent] = useState<TaskStatus>('pending')
 
   const loaded = countByField(tasks)
@@ -55,10 +55,12 @@ export function Wall() {
     navigate(`/tasks/${task.id}`, { state: next })
   }
 
-  function openNewSheet(kind: NewSheetKind) {
+  function openNewSheet(kind: NewSheetKind, status: TaskStatus) {
     actions.clearCreateError()
-    setNewSheet(kind)
+    setNewSheet({ kind, status })
   }
+
+  const canAdd = !isDemo && !isFirstLoad && !failed
 
   const above = (
     <>
@@ -72,10 +74,10 @@ export function Wall() {
           </button>
         </div>
       )}
-      {!isDemo && !isFirstLoad && !failed && (
+      {canAdd && (
         <div className="new-sheets">
-          <NewSheetButton kind="blank" label="New task" onOpen={openNewSheet} />
-          <NewSheetButton kind="notes" label="Paste notes" onOpen={openNewSheet} />
+          <NewSheetButton kind="blank" status="pending" label="New task" onOpen={openNewSheet} />
+          <NewSheetButton kind="notes" status="pending" label="Paste notes" onOpen={openNewSheet} />
         </div>
       )}
       {isEmpty && <p className="field-note">The wall is empty. {!isDemo && 'Your first task goes here.'}</p>}
@@ -92,6 +94,15 @@ export function Wall() {
         {loadMoreError && <p role="alert">{loadMoreError}</p>}
       </div>
     )
+
+  const below = (status: TaskStatus) => (
+    <>
+      {loadMoreButton(status)}
+      {canAdd && status !== 'pending' && (
+        <NewSheetButton kind="blank" status={status} label="Add a task" className="add-here" onOpen={openNewSheet} />
+      )}
+    </>
+  )
 
   const taskId = openId && /^[1-9]\d*$/.test(openId) ? Number(openId) : null
 
@@ -116,7 +127,7 @@ export function Wall() {
         onMove={(id, status) => void actions.move(id, status)}
         onDelete={(id) => void actions.remove(id)}
         above={{ pending: above }}
-        below={Object.fromEntries(TASK_STATUSES.map((status) => [status, loadMoreButton(status)]))}
+        below={Object.fromEntries(TASK_STATUSES.map((status) => [status, below(status)]))}
         current={current}
         onCurrentChange={setCurrent}
       />
@@ -145,14 +156,15 @@ export function Wall() {
         )}
         {newSheet && (
           <NewSheet
-            key={newSheet}
-            kind={newSheet}
+            key={newSheetLayoutId(newSheet.kind, newSheet.status)}
+            kind={newSheet.kind}
+            status={newSheet.status}
             create={actions.create}
             creating={actions.creating}
             createError={actions.createError}
             onClose={() => setNewSheet(null)}
             onExtracted={openExtracted}
-            returnFocus={() => byId(newSheetLayoutId(newSheet))}
+            returnFocus={() => byId(newSheetLayoutId(newSheet.kind, newSheet.status))}
           />
         )}
       </AnimatePresence>
@@ -162,18 +174,20 @@ export function Wall() {
 
 interface NewSheetButtonProps {
   kind: NewSheetKind
+  status: TaskStatus
   label: string
-  onOpen: (kind: NewSheetKind) => void
+  className?: string
+  onOpen: (kind: NewSheetKind, status: TaskStatus) => void
 }
 
-function NewSheetButton({ kind, label, onOpen }: NewSheetButtonProps) {
+function NewSheetButton({ kind, status, label, className = 'sheet new-sheet', onOpen }: NewSheetButtonProps) {
   return (
     <motion.button
       type="button"
-      className="sheet new-sheet"
-      id={newSheetLayoutId(kind)}
-      layoutId={newSheetLayoutId(kind)}
-      onClick={() => onOpen(kind)}
+      className={className}
+      id={newSheetLayoutId(kind, status)}
+      layoutId={newSheetLayoutId(kind, status)}
+      onClick={() => onOpen(kind, status)}
     >
       {label}
     </motion.button>

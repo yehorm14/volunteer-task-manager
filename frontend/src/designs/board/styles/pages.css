@@ -91,6 +91,7 @@
 .notes-sheet {
   min-height: 21rem;
   padding: clamp(1.5rem, 3vw, 3rem);
+  border-radius: 1.25rem;
   background: #fff;
 }
 
@@ -171,6 +172,7 @@
   justify-items: start;
   gap: 0.5rem;
   padding: clamp(1.25rem, 2.6vw, 2.5rem);
+  border-radius: 1.25rem;
   background: #fff;
   color: var(--ink);
 }
@@ -191,7 +193,7 @@
   margin-bottom: 1.5rem;
   padding: 0.25rem 0;
   border: 0;
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid rgb(42 42 74 / 0.45);
   border-radius: 0;
   background: transparent;
   color: inherit;
@@ -201,8 +203,8 @@
 
 .auth input:focus-visible {
   outline: 0;
-  border-bottom-color: var(--cobalt);
-  box-shadow: 0 3px 0 var(--cobalt);
+  border-bottom-color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
 }
 
 .auth input + p {
@@ -229,7 +231,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    background: var(--marigold);
+    background: var(--pending);
   }
 
   .opening-top > * {
@@ -251,8 +253,7 @@
   .offer {
     display: flex;
     flex-direction: column;
-    background: var(--cobalt);
-    color: #fff;
+    background: var(--done);
   }
 
   .offer > * {
@@ -269,7 +270,7 @@
   .offer > .offer-hint {
     order: 2;
     padding-block: 2rem 1rem;
-    background: var(--marigold);
+    background: var(--pending);
     color: var(--ink);
   }
 
@@ -310,6 +311,7 @@
   }
 
   .auth-sheet {
+    border-radius: 1.25rem 1.25rem 0 0;
     align-self: stretch;
     align-content: start;
   }

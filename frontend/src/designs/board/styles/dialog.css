@@ -33,6 +33,7 @@
   max-height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
+  border-radius: 1.25rem;
   background: #fff;
 }
 
@@ -82,7 +83,7 @@
   width: 100%;
   padding: 0.5rem 0 0.75rem;
   border: 0;
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid rgb(42 42 74 / 0.45);
   border-radius: 0;
   background: transparent;
   color: inherit;
@@ -115,8 +116,8 @@
 
 .written textarea:focus-visible {
   outline: 0;
-  border-bottom-color: var(--cobalt);
-  box-shadow: 0 3px 0 var(--cobalt);
+  border-bottom-color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
 }
 
 .written textarea[aria-invalid='true'] {
@@ -126,6 +127,7 @@
 .status-picker {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
 }
 
 .wall-app .status-picker button {
@@ -133,27 +135,22 @@
   min-height: 4rem;
   padding: 0.5rem;
   border: 0;
-  background: transparent;
+  border-radius: 0.625rem;
+  background: #f4f4f7;
   color: var(--ink);
-  box-shadow: inset 0 0 0 2px var(--ink);
-  font-weight: 650;
-}
-
-.wall-app .status-picker button + button {
-  margin-left: -2px;
+  font-weight: 600;
 }
 
 .wall-app .status-picker [aria-pressed='true'].on-pending {
-  background: var(--marigold);
+  background: var(--pending);
 }
 
 .wall-app .status-picker [aria-pressed='true'].on-in_progress {
-  background: var(--pink);
+  background: var(--progress);
 }
 
 .wall-app .status-picker [aria-pressed='true'].on-completed {
-  background: var(--cobalt);
-  color: #fff;
+  background: var(--done);
 }
 
 .wall-app .status-picker :focus-visible {
@@ -193,6 +190,7 @@
 
   .big-sheet {
     width: 100%;
+    border-radius: 1.25rem 1.25rem 0 0;
   }
 
   .big-sheet-inner {

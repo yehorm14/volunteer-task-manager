@@ -43,7 +43,7 @@ export function Landing() {
         </h1>
         <div className="tri offer">
           <p className="on-pending">A task board for people who organise volunteers. Every task is a sheet on the wall.</p>
-          <p className="on-in_progress offer-hint">These are example tasks. Move one and the numbers follow.</p>
+          <p className="on-in_progress offer-hint">These are example tasks. Move one, or tick it off.</p>
           <div className="on-completed offer-actions">
             <Link to="/register" className="button button-white">
               Create account
