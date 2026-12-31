@@ -76,7 +76,8 @@ test('fits a 320px screen without sideways scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 })
   await page.getByRole('textbox', { name: 'Add a task' }).focus()
   await expect(page.getByRole('button', { name: 'Add task' })).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  const pageWidth = () => page.evaluate(() => document.documentElement.scrollWidth)
+  await expect.poll(pageWidth, { message: 'width once React has switched to the phone layout' }).toBe(320)
 })
 
 test('a task opens with the keyboard, keeps the focus inside and gives it back', async ({ page }) => {

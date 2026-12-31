@@ -4,7 +4,10 @@ A task manager for volunteer coordinators (FastAPI + React), with optional OpenA
 
 ## Read first
 - `PROGRESS.md`: where things stand and what is next. Read before doing anything.
-- `docs/architecture.md`: modules, data flow, where things live.
+- `docs/map.md`: what exists and where. Look here before writing anything new.
+- `docs/features.md`: how to run the app and see each feature work.
+- `docs/diagrams/`: what happens at runtime.
+- `docs/architecture.md`: stack, configuration and known limits.
 - `docs/engineering.md`: branch rules, testing, definition of done, security.
 - `docs/design.md`: how the app looks and behaves. Read before changing any screen.
 - `docs/decisions/`: architecture decision records (ADRs). Do not contradict an accepted ADR without a new one.
@@ -17,9 +20,10 @@ A task manager for volunteer coordinators (FastAPI + React), with optional OpenA
 - Test (one area): `python -m pytest -q backend/tests/test_tasks.py` or `cd frontend && npx vitest run src/test/<file>`
 - Lint: `ruff check .` (backend, `ruff check . --fix` fixes imports) and `cd frontend && npm run lint` (ESLint). CI runs both. Formatting is not enforced.
 - Migrations: `python -m backend.migrate` and `python -m backend.migrate --check` (also run at startup unless `AUTO_MIGRATE=0`)
+- Everything that must pass before a merge: `devteam check` (settings in `.claude/dev-team.json`, needs `uv` and Node 22)
 
 ## Rules
-- Never commit to or push `main`. Work on `task/<issue>-<slug>` branches from `dev`.
+- Never commit to or push `main` or `dev`. Work on `task/*` branches from `dev`, made with `devteam task new`.
 - Test in stages: run the tests for what you changed first, the full suite once before review.
 - No secrets in code, logs or commits. Config comes from environment variables (see `.env.example` and `docs/DEPLOY.md`).
 - Schema changes go through a new Alembic revision in `backend/migrations/versions/`; never edit an old revision.
@@ -30,6 +34,4 @@ A task manager for volunteer coordinators (FastAPI + React), with optional OpenA
 - This repo is public: exploitable security findings never go in issues or committed files.
 
 ## Workflow
-This repo uses the dev-team plugin: `/dev-team:start-lead` to begin a session, `/dev-team:sprint` to work through the plan, `/dev-team:handoff` to end it.
-
-Note: `.gitignore` lists `Claude.md` and `.claude/`. On case-insensitive file systems that also matches this file, so it was added with `git add -f`.
+This repo uses the dev-team plugin: `/dev-team:start-lead` to begin a session, `/dev-team:sprint` to work through the plan, `/dev-team:handoff` to end it. A builder works on `task/*`, a verifier runs the result, and the integrator merges it into `dev` through a pull request once it is tested with the newest `dev`. High-risk work waits for the owner to type `/dev-team:approve <task>`.

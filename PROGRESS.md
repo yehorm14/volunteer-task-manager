@@ -8,6 +8,10 @@
 
 ## Session log (newest first)
 
+### 2026-12-28: dev-team 1.4.0
+- **Done:** moved from dev-team 0.3 to 1.4.0. New map, feature guide and runtime diagrams, which `devteam check` compares with the code.
+- **Next session:** rules for which part may import which (import-linter, dependency-cruiser) are not set up yet.
+
 ### 2026-12-28: New front end
 - **Done:** every screen rebuilt as a conventional to-do app with a list, a board, search and Undo. The design is written down in `docs/design.md`.
 - **In progress:** pull request #126 into `dev`, waiting for the owner's review.
